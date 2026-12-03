@@ -93,7 +93,7 @@ nav {
   display: flex; align-items: center; justify-content: center;
   font-size: .72rem; font-weight: 800;
 }
-.nav-tabs { display: flex; gap: 4px; }
+.nav-tabs { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; row-gap: 4px; }
 .tab-btn {
   background: transparent; border: 1px solid transparent;
   color: var(--muted); padding: 6px 12px; cursor: pointer;
@@ -807,6 +807,17 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
   .rate-grid { grid-template-columns: 1fr 1fr; gap: 6px; }
   .pocket-disp, .diezmo-disp { font-size: 1.1rem; padding: 7px; }
 }
+
+/* ── Menús desplegables ── */
+.menu-btn { background: var(--s2); border: 1px solid var(--bd2); color: var(--text2); padding: 6px 12px; cursor: pointer; border-radius: 7px; font-family: var(--font); font-weight: 700; font-size: .72rem; white-space: nowrap; }
+.menu-btn:hover { color: var(--text); }
+.menu-btn.activo { background: var(--acc-bg); color: var(--acc); border-color: var(--acc); }
+.drop-panel { display: none; position: fixed; z-index: 700; background: var(--s2); border: 1px solid var(--bd2); border-radius: 10px; padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.7); max-height: 78vh; overflow-y: auto; width: min(290px, calc(100vw - 16px)); }
+.drop-panel.open { display: block; }
+.drop-grupo { font-size: .58rem; color: var(--muted); font-weight: 800; text-transform: uppercase; letter-spacing: .5px; padding: 8px 8px 4px; }
+.drop-panel .tab-btn, .drop-item { display: flex; width: 100%; text-align: left; padding: 11px 12px; font-size: .8rem; margin: 1px 0; align-items: center; gap: 8px; border-radius: 8px; }
+.drop-item { background: transparent; border: 1px solid transparent; color: var(--text2); cursor: pointer; font-family: var(--font); font-weight: 700; }
+.drop-item:hover, .drop-panel .tab-btn:hover { background: var(--s3); color: var(--text); }
 </style>
 </head>
 <body onload="boot()">
@@ -832,20 +843,37 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
   </div>
   <div class="nav-tabs">
-    <button class="tab-btn" onclick="tab('v-reg',this)">Registro Diario</button>
-    <button class="tab-btn active" onclick="tab('view-main',this)">Cajas</button>
-    <button class="tab-btn" onclick="tab('view-history',this)">Historial</button>
-    <button class="tab-btn" onclick="tab('v-cal',this)">Calendario</button>
-    <button class="tab-btn" onclick="tab('v-inv',this)">📦 Inventario</button>
-    <button class="tab-btn" onclick="tab('v-proyectos',this)">📋 Proyectos</button>
-    <button class="tab-btn" onclick="tab('v-cotizaciones',this)">📝 Cotizaciones</button>
-    <button class="tab-btn" onclick="tab('v-creditos',this)">💳 Créditos</button>
-    <button class="tab-btn" onclick="tab('v-planilla',this)">👥 Planilla</button>
-    <button class="tab-btn" onclick="tab('v-gastos-per',this)">🏠 Personal</button>
-    <button class="tab-btn" onclick="tab('v-agenda',this)">📝 Agenda</button>
-    <button class="tab-btn" onclick="tab('v-reportes',this);renderReportes()">📊 Reportes</button>
-  </div>
+   <button class="tab-btn" onclick="tab('v-hoy',this)">📌 Hoy</button>
+   <button class="tab-btn active" onclick="tab('view-main',this)">Cajas</button>
+   <button class="tab-btn" onclick="tab('view-history',this)">Historial</button>
+   <button class="tab-btn" onclick="tab('v-cotizaciones',this)">📝 Cotizaciones</button>
+   <button class="menu-btn" id="menu-btn" data-drop="1" onclick="toggleDrop('menu-panel', event)">☰ Menú ▾</button>
+</div>
 </nav>
+<!-- MENÚ DESPLEGABLE (secciones) y MÁS (cierres y herramientas) -->
+<div class="drop-panel" id="menu-panel">
+  <div class="drop-grupo">💵 Ventas y clientes</div>
+  <button class="tab-btn" onclick="tab('v-proyectos',this)">📋 Proyectos</button>
+  <button class="tab-btn" onclick="tab('v-creditos',this)">💳 Créditos</button>
+  <button class="tab-btn" onclick="tab('v-reportes',this);renderReportes()">📊 Reportes</button>
+  <div class="drop-grupo">🧰 Operación</div>
+  <button class="tab-btn" onclick="tab('v-reg',this)">Registro Diario</button>
+  <button class="tab-btn" onclick="tab('v-cal',this)">Calendario</button>
+  <button class="tab-btn" onclick="tab('v-inv',this)">📦 Inventario</button>
+  <button class="tab-btn" onclick="tab('v-planilla',this)">👥 Planilla</button>
+  <div class="drop-grupo">🏠 Personal</div>
+  <button class="tab-btn" onclick="tab('v-gastos-per',this)">🏠 Personal</button>
+  <button class="tab-btn" onclick="tab('v-agenda',this)">📝 Agenda</button>
+</div>
+<div class="drop-panel" id="mas-panel">
+  <div class="drop-grupo">Cierres</div>
+  <button class="drop-item" onclick="cerrarMenus();cierreSemanal()" style="color:var(--blue)">📊 Cierre Semana</button>
+  <button class="drop-item" onclick="cerrarMenus();cierreMensual()" style="color:var(--amber)">📅 Cierre Mes</button>
+  <div class="drop-grupo">Datos</div>
+  <button class="drop-item" onclick="cerrarMenus();exportCSV()">⬇ Exportar CSV</button>
+  <button class="drop-item" onclick="cerrarMenus();abrirSeguridad()" style="color:var(--amber)">🔒 Seguridad y respaldo</button>
+</div>
+
 
 <!-- TOGGLE PATRIMONIO (solo móvil) -->
 <button class="pat-toggle" id="pat-toggle-btn" onclick="togglePatBar()">
@@ -891,12 +919,9 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
   </div>
   <div class="pat-right">
-    <button class="top-btn" onclick="exportCSV()">⬇ Exportar CSV</button>
-    <button class="top-btn" onclick="syncGAS()">☁ Sincronizar</button>
-    <button class="top-btn" onclick="abrirSeguridad()" style="border-color:var(--amber);color:var(--amber)">🔒 Seguridad</button>
     <button class="top-btn" onclick="cierreDiario()" style="border-color:var(--green);color:var(--green)">📆 Cierre Día</button>
-    <button class="top-btn" onclick="cierreSemanal()" style="border-color:var(--blue);color:var(--blue)">📊 Cierre Semana</button>
-    <button class="top-btn" onclick="cierreMensual()" style="border-color:var(--amber);color:var(--amber)">📅 Cierre Mes</button>
+    <button class="top-btn" onclick="syncGAS()">☁ Sincronizar</button>
+    <button class="top-btn" id="mas-btn" data-drop="1" onclick="toggleDrop('mas-panel', event)">⋯ Más ▾</button>
     <div style="position:relative;display:inline-block" id="adv-wrap">
       <button class="top-btn" onclick="toggleAdvMenu()" title="Opciones avanzadas" style="padding:4px 8px;font-size:.7rem">⚙️</button>
       <div id="adv-menu" style="
@@ -1001,6 +1026,10 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
             <option value="Otros">Otros</option>
           </optgroup>
         </select>
+        <div id="cajainv-box" style="display:flex;flex-direction:column;gap:5px;margin:0 0 6px 0">
+          <button type="button" onclick="abrirCajaInv()" style="background:var(--s3);color:var(--text2);border:1px solid var(--bd2);border-radius:7px;padding:7px 10px;font-size:.72rem;font-weight:700;cursor:pointer;font-family:var(--font);text-align:left">📦 Elegir repuesto del inventario</button>
+          <div id="cajainv-chips" style="display:none;flex-wrap:wrap;gap:4px"></div>
+        </div>
         <div class="pi-row">
           <input type="number" id="reg-costo" class="pi" placeholder="Costo del repuesto (Lps)" oninput="prevDiezmo();prevOfrenda()">
           <!-- Cliente / Proveedor separados -->
@@ -1626,6 +1655,18 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     <div id="cred-empty" style="text-align:center;color:var(--muted);padding:40px;font-size:.82rem;display:none">
       Sin créditos registrados. Agrega uno con los botones de arriba.
     </div>
+  </div>
+</div>
+
+<!-- VISTA HOY (pendientes) -->
+<div id="v-hoy" class="view">
+  <div style="padding:12px;max-width:1000px;margin:0 auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+      <div><div style="font-size:.85rem;font-weight:800;color:var(--text)">📌 Pendientes de hoy</div><div id="hoy-fecha" style="font-size:.64rem;color:var(--muted)"></div></div>
+      <button class="btn-save" onclick="renderHoy()" style="padding:7px 12px;font-size:.73rem;background:var(--s3);color:var(--text2);border:1px solid var(--bd2)">🔄 Actualizar</button>
+    </div>
+    <div id="hoy-resumen" style="margin-bottom:10px"></div>
+    <div id="hoy-secciones" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
 </div>
 
@@ -2391,6 +2432,21 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
   </div>
 </div>
 
+<!-- MODAL ELEGIR DEL INVENTARIO (desde Cajas) -->
+<div class="overlay" id="modal-cajainv" onclick="if(event.target===this)cerrarCajaInv()">
+  <div class="modal" style="max-width:500px;width:96%;max-height:92vh;overflow-y:auto">
+    <h3 style="margin-bottom:8px">📦 Elegir del inventario</h3>
+    <input type="text" id="ci-buscar" class="pi" placeholder="Buscar artículo…" oninput="cajaInvRender()" autocomplete="off" style="margin:0 0 7px 0;width:100%">
+    <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:.68rem;color:var(--text2);margin-bottom:8px">
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="ci-sumar-costo" checked> Sumar el costo a "Costo del repuesto"</label>
+      <label style="display:flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" id="ci-sumar-precio"> Sumar el precio de venta al monto</label>
+    </div>
+    <div id="ci-lista"></div>
+    <div style="font-size:.6rem;color:var(--dim);margin-top:8px;line-height:1.5">Al presionar GUARDAR MOVIMIENTO se descuenta del inventario lo que eligió aquí.</div>
+    <div class="modal-btns" style="margin-top:10px"><button class="mbtn-ok" onclick="cerrarCajaInv()">Listo</button></div>
+  </div>
+</div>
+
 <!-- MODAL EDITAR REGISTRO -->
 <div class="overlay" id="modal-editar" onclick="if(event.target===this)cerrarEditar()">
   <div class="modal" style="max-width:460px;width:95%">
@@ -3114,6 +3170,7 @@ async function restaurarDesdeNube() {
   } catch (e) { toast('Sin conexión con Google Sheets', 'err'); }
 }
 function iniciarSeguridad() {
+  setTimeout(actualizarBadgeHoy, 3500); setInterval(actualizarBadgeHoy, 300000);
   setTimeout(() => cotSincronizar(true), 6000);
   setTimeout(() => invSincronizar(true), 4000);
   setTimeout(() => { if (getClaveAcceso() || true) probarConexion(true); }, 2500);
@@ -3156,8 +3213,10 @@ function tab(id, btn) {
   if (id === 'v-creditos')   renderCreditos();
   if (id === 'v-planilla')   renderPlanilla();
   if (id === 'v-cotizaciones') renderCotizaciones();
+  if (id === 'v-hoy') renderHoy();
   if (id === 'v-agenda')     renderAgenda();
   if (id === 'v-gastos-per') renderGastosPersonales();
+  try { menuMarcarActivo(); cerrarMenus(); } catch (e) {}
 }
 
 /* ═══ TASAS ═══ */
@@ -4091,6 +4150,7 @@ function eliminarRegistro(id) {
   if (getFacturaNo(r.id)) { toast('Este registro tiene la factura No. ' + getFacturaNo(r.id) + '. Primero anúlela desde el botón 🧾 y luego podrá eliminarlo.', 'err'); return; }
   if (!confirm(`¿Eliminar este registro?\n"${r.desc}" — L ${fmt(r.neto)}\n\nEsta acción no se puede deshacer.`)) return;
   try { avisarInventario(aplicarInventarioRegistro(r.id, true)); } catch (e) {}
+  if (Array.isArray(r.invItems) && r.invItems.length) { r.invItems.forEach(it => { const x = inventario.find(v => v.id === it.id); if (x) x.qty = Math.round(((x.qty || 0) + it.qty) * 1000) / 1000; }); invSave(); try { invRender(); } catch (e) {} toast('📦 Inventario devuelto'); }
   registros = registros.filter(x => String(x.id) !== String(id));
   saveAll();
   renderHistorial();
@@ -4259,6 +4319,7 @@ function guardar() {
     tipo: currentType,
     imagen: imgData
   };
+  cajaInvAplicar(reg);
   registros.unshift(reg);
   ultimoRegistroId = reg.id;
   document.getElementById('ultimo-recibo-desc').textContent = desc;
@@ -8161,7 +8222,7 @@ async function guardarCotizacion(silencioso) {
 async function guardarYEnviarCotizacion() { const q = await guardarCotizacion(true); if (q) enviarCotizacionWA(q.id); }
 function cotCambiarEstado(id, estado) {
   const arr = getCotizaciones(), q = arr.find(x => x.id === id); if (!q) return;
-  q.estado = estado; q.mod = Date.now(); if (estado === 'Entregada') q.fechaEntrega = fechaHN(new Date());
+  q.estado = estado; q.mod = Date.now(); if (estado === 'Entregada') q.fechaEntrega = fechaHN(new Date()); if (estado === 'Enviada') q.fechaEnvio = hoyKey();
   setCotizaciones(arr); cotSubir(q); renderCotizaciones(); return q;
 }
 function eliminarCotizacion(id) {
@@ -8239,6 +8300,7 @@ function ccAplicar() {
   ccCerrar(); precargarCaja(q, monto, document.getElementById('cc-tipo').value, costo);
 }
 function precargarCaja(q, monto, tipoMov, costo) {
+  cajaInvItems = []; try { cajaInvChips(); } catch (e) {}
   const btn = document.querySelector('.tab-btn[onclick*="view-main"]'); tab('view-main', btn || document.createElement('button'));
   setType('IN'); try { toggleClienteProv('cliente'); } catch (e) {}
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
@@ -8347,6 +8409,153 @@ async function enviarEntregaWA(id) {
   if (!q.tel && !getTelefono(q.cliente)) { const t = prompt('WhatsApp de ' + q.cliente + ' (ej. 9999-9999):') || ''; if (!t.trim()) return; setTelefono(q.cliente, t.trim()); }
   docEntrega(id); await compartirDocWA();
 }
+
+/* ═══════════════════════════════════════════════════════
+   HOY — tablero de pendientes (solo lee sus datos)
+   ═══════════════════════════════════════════════════════ */
+const HOY_DIAS_SEGUIMIENTO = 3;
+function diasEntre(a, b) { const f = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; }; return Math.round((f(b) - f(a)) / 86400000); }
+function calcularPendientes(hoy) {
+  hoy = hoy || hoyKey();
+  const cots = getCotizaciones().filter(q => !q.del), E = getEmpresa();
+  const mayor = (a, b) => (a || '') >= (b || '') ? a : b;
+  const seguimiento = cots.filter(q => q.estado === 'Enviada').map(q => ({ q, dias: diasEntre(mayor(q.fechaEnvio || q.fecha, q.ultSeg || ''), hoy), vencida: cotVencida(q) }))
+    .filter(x => x.dias >= HOY_DIAS_SEGUIMIENTO).sort((a, b) => b.dias - a.dias);
+  const borradores = cots.filter(q => q.estado === 'Borrador');
+  const porEntregar = cots.filter(q => q.estado === 'Aprobada' || q.estado === 'Terminada').map(q => ({ q, saldo: saldoCotizacion(q).saldo, dias: diasEntre(String(q.fechaAprob || '').split('/').reverse().join('-') || q.fecha, hoy) }))
+    .sort((a, b) => (b.q.estado === 'Terminada') - (a.q.estado === 'Terminada') || b.dias - a.dias);
+  const cobros = cuentasPorCobrar();
+  const stockBajo = inventario.filter(x => x.tipo === 'material' && (x.qty || 0) <= (x.minstock || 0));
+  const atrasados = proyectos.filter(p => p.fechaFin && p.fechaFin < hoy && String(p.estado || 'activo').toLowerCase() === 'activo' && resumenProyecto(p).saldo > 0);
+  const fact = [];
+  if (E.sarActivo == 1) {
+    if (E.fechaLimite) { const d = diasEntre(hoy, E.fechaLimite); if (d < 0) fact.push('Su CAI VENCIÓ hace ' + (-d) + ' día' + (d === -1 ? '' : 's') + '. No podrá emitir facturas hasta actualizarlo.'); else if (d <= 30) fact.push('Su CAI vence en ' + d + ' día' + (d === 1 ? '' : 's') + ' (' + fechaIsoHN(E.fechaLimite) + ').'); }
+    const c = parametrosCorrelativo(E); if (c.hasta) { const rest = c.hasta - c.inicio + 1; if (rest <= 20) fact.push(rest <= 0 ? 'Se agotó el rango de facturas autorizado.' : 'Quedan solo ' + rest + ' facturas en su rango autorizado.'); }
+  }
+  const planillas = getPlanillas().filter(p => p.estado !== 'pagada' && p.fechaPago && diasEntre(hoy, p.fechaPago) <= 3);
+  const t = k => parseInt(localStorage.getItem(k) || '0', 10), ult = Math.max(t('cr_ult_nube'), t('cr_ult_archivo'));
+  const respaldoDias = ult ? Math.floor((Date.now() - ult) / 86400000) : null;
+  const respaldo = (respaldoDias === null || respaldoDias > 7) ? { dias: respaldoDias } : null;
+  const total = seguimiento.length + borradores.length + porEntregar.length + cobros.length + (stockBajo.length ? 1 : 0) + atrasados.length + fact.length + planillas.length + (respaldo ? 1 : 0);
+  return { hoy, seguimiento, borradores, porEntregar, cobros, stockBajo, atrasados, fact, planillas, respaldo, total };
+}
+function actualizarBadgeHoy() {
+  try { const b = document.querySelector('.tab-btn[onclick*="v-hoy"]'); if (!b) return; const n = calcularPendientes().total; b.textContent = '📌 Hoy' + (n ? ' (' + n + ')' : ''); } catch (e) {}
+}
+function hoyRefrescar() { setTimeout(() => { try { renderHoy(); } catch (e) {} }, 350); }
+function hoyAprobar(id) { aprobarCotizacion(id); hoyRefrescar(); }
+function hoyTerminar(id) { cotCambiarEstado(id, 'Terminada'); hoyRefrescar(); }
+function hoyEntregar(id) { entregarCotizacion(id); hoyRefrescar(); }
+function hoyIr(vista) { const btn = document.querySelector('.tab-btn[onclick*="' + vista + '"]'); tab(vista, btn || document.createElement('button')); }
+function seguirCotizacion(id) {
+  const arr = getCotizaciones(), q = arr.find(x => x.id === id); if (!q) return;
+  const E = getEmpresa(), r = calcularCotizacion(q);
+  let tel = q.tel || getTelefono(q.cliente);
+  if (!tel) { tel = prompt('WhatsApp de ' + q.cliente + ' (ej. 9999-9999):') || ''; if (!tel.trim()) return; setTelefono(q.cliente, tel.trim()); }
+  let d = String(tel).replace(/\D/g, ''); if (d.length === 8) d = '504' + d;
+  const msg = 'Hola ' + q.cliente + ', le saluda ' + E.nombre + '. Le escribo para saber si tuvo oportunidad de revisar la cotización ' + q.no + (q.asunto ? ' (' + q.asunto + ')' : '') + ' por ' + L(r.c.total) + '. Quedo atento para aclarar cualquier duda o ajustar lo que necesite.';
+  window.open('https://wa.me/' + d + '?text=' + encodeURIComponent(msg), '_blank');
+  q.ultSeg = hoyKey(); setCotizaciones(arr); hoyRefrescar();
+}
+function renderHoy() {
+  const P = calcularPendientes(), b = (t, f, tono) => cotBoton(t, f, tono);
+  document.getElementById('hoy-fecha').textContent = new Date().toLocaleDateString('es-HN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  document.getElementById('hoy-resumen').innerHTML = P.total
+    ? '<div style="background:#2a2208;border:1px solid #5a4a10;border-radius:9px;padding:10px 13px;color:#fbbf24;font-size:.78rem;font-weight:700">Tiene ' + P.total + ' pendiente' + (P.total === 1 ? '' : 's') + ' por atender.</div>'
+    : '<div style="background:var(--grn-bg);border:1px solid #0a3a1a;border-radius:9px;padding:14px;color:var(--green);font-size:.84rem;font-weight:700;text-align:center">🎉 Todo al día. No hay pendientes.</div>';
+  const fila = (izq, der) => '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:8px 11px"><div style="min-width:0;font-size:.72rem;color:var(--text2);line-height:1.5">' + izq + '</div><div style="display:flex;gap:5px;flex-wrap:wrap">' + der + '</div></div>';
+  const q1 = x => "'" + x + "'";
+  const sec = [];
+  if (P.seguimiento.length) sec.push(['📲 Cotizaciones sin respuesta', '#0aabff', P.seguimiento.map(x => fila('<strong>' + escH(x.q.cliente) + '</strong> · ' + escH(x.q.asunto) + '<br><span style="color:var(--muted)">' + escH(x.q.no) + ' · ' + L(calcularCotizacion(x.q).c.total) + ' · enviada hace ' + x.dias + ' días' + (x.vencida ? ' · <span style="color:var(--red)">vencida</span>' : '') + '</span>', b('📲 Dar seguimiento', 'seguirCotizacion(' + q1(x.q.id) + ')', 'wa') + b('✅ Aprobar', 'hoyAprobar(' + q1(x.q.id) + ')', 'verde')))]);
+  if (P.porEntregar.length) sec.push(['🔧 Trabajos en curso', '#00e5a0', P.porEntregar.map(x => fila('<strong>' + escH(x.q.cliente) + '</strong> · ' + escH(x.q.asunto) + '<br><span style="color:var(--muted)">' + x.q.estado + (x.dias >= 0 && !isNaN(x.dias) ? ' · aprobada hace ' + x.dias + ' días' : '') + ' · ' + (x.saldo > 0 ? '<span style="color:var(--amber)">saldo ' + L(x.saldo) + '</span>' : '<span style="color:var(--green)">pagada</span>') + '</span>',
+    (x.q.estado === 'Aprobada' ? b('🔧 Terminado', 'hoyTerminar(' + q1(x.q.id) + ')', 'ambar') : b('📦 Entregar', 'hoyEntregar(' + q1(x.q.id) + ')', 'verde')) + (x.saldo > 0 ? b('💵 Cobrar', 'cotAbrirCobro(' + q1(x.q.id) + ')', 'ambar') : '')))]);
+  if (P.cobros.length) sec.push(['💰 Por cobrar', '#fbbf24', P.cobros.slice(0, 8).map(o => fila('<strong>' + escH(o.nombre) + '</strong><br><span style="color:var(--amber)">' + L(o.total) + '</span>', b('📲 Recordar', 'recordarPago(' + q1(String(o.nombre).replace(/'/g, "\\'")) + ')', 'wa') + b('📄 Estado', 'docCliente(' + q1(String(o.nombre).replace(/'/g, "\\'")) + ')', 'gris'))).concat(P.cobros.length > 8 ? ['<div style="font-size:.64rem;color:var(--muted)">y ' + (P.cobros.length - 8) + ' más…</div>'] : []).concat([b('💰 Ver todas las cuentas por cobrar', 'abrirCobros()', 'ambar')])]);
+  if (P.borradores.length) sec.push(['📝 Cotizaciones sin enviar', '#8aa0b5', P.borradores.map(q => fila('<strong>' + escH(q.cliente) + '</strong> · ' + escH(q.asunto) + '<br><span style="color:var(--muted)">' + escH(q.no) + ' · ' + L(calcularCotizacion(q).c.total) + '</span>', b('📲 Enviar', 'enviarCotizacionWA(' + q1(q.id) + ')', 'wa') + b('✏️ Editar', 'abrirCotizacion(' + q1(q.id) + ')', 'azul')))]);
+  if (P.stockBajo.length) sec.push(['📦 Inventario bajo', '#ff6b6b', [fila(P.stockBajo.slice(0, 10).map(x => escH(x.nombre) + ': <strong style="color:var(--red)">' + (x.qty || 0) + '</strong> (mínimo ' + (x.minstock || 0) + ')').join('<br>') + (P.stockBajo.length > 10 ? '<br>y ' + (P.stockBajo.length - 10) + ' más…' : ''), b('📦 Ir a Inventario', "hoyIr('v-inv')", 'gris'))]]);
+  if (P.atrasados.length) sec.push(['⏰ Proyectos atrasados', '#ff6b6b', P.atrasados.map(p => fila('<strong>' + escH(p.nombre) + '</strong> · ' + escH(p.cliente || '') + '<br><span style="color:var(--muted)">Debía terminar el ' + fechaIsoHN(p.fechaFin) + ' · saldo ' + L(resumenProyecto(p).saldo) + '</span>', b('📋 Ver proyectos', "hoyIr('v-proyectos')", 'gris')))]);
+  if (P.fact.length) sec.push(['🧾 Facturación (SAR)', '#fbbf24', P.fact.map(t => fila(escH(t), b('⚙️ Datos del negocio', 'abrirModalEmpresa()', 'gris')))]);
+  if (P.planillas.length) sec.push(['👥 Planilla por pagar', '#c084fc', P.planillas.map(p => fila('<strong>' + escH(p.periodo) + '</strong> · pago el ' + fechaIsoHN(p.fechaPago) + '<br><span style="color:var(--muted)">' + L(totalesPlanilla(p.lineas).neto) + ' · ' + p.lineas.length + ' empleados</span>', b('Abrir planilla', 'hoyIr(' + "'v-planilla'" + ');abrirPlanilla(' + q1(p.id) + ')', 'verde')))]);
+  if (P.respaldo) sec.push(['💾 Respaldo', '#8aa0b5', [fila(P.respaldo.dias === null ? 'Todavía no ha hecho ningún respaldo de sus datos.' : 'Hace ' + P.respaldo.dias + ' días que no respalda sus datos.', b('🔒 Respaldar ahora', 'abrirSeguridad()', 'verde'))]]);
+  document.getElementById('hoy-secciones').innerHTML = sec.map(s => '<div style="background:var(--s2);border:1px solid var(--bd2);border-left:3px solid ' + s[1] + ';border-radius:9px;padding:10px 12px"><div style="font-size:.74rem;font-weight:800;color:' + s[1] + ';margin-bottom:7px">' + s[0] + '</div><div style="display:flex;flex-direction:column;gap:6px">' + s[2].join('') + '</div></div>').join('');
+  actualizarBadgeHoy();
+}
+
+/* ── Elegir repuestos del inventario desde Cajas ── */
+let cajaInvItems = [], _ciFiltrada = [];
+function abrirCajaInv() { document.getElementById('ci-buscar').value = ''; cajaInvRender(); document.getElementById('modal-cajainv').classList.add('open'); }
+function cerrarCajaInv() { document.getElementById('modal-cajainv').classList.remove('open'); }
+function cajaInvRender() {
+  const q = (document.getElementById('ci-buscar').value || '').trim().toLowerCase();
+  _ciFiltrada = inventario.filter(x => x.tipo === 'material' && (!q || String(x.nombre || '').toLowerCase().indexOf(q) > -1)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const ver = _ciFiltrada.slice(0, 60);
+  document.getElementById('ci-lista').innerHTML = ver.length ? ver.map((x, i) => {
+    const sin = (x.qty || 0) <= 0, bajo = !sin && (x.qty || 0) <= (x.minstock || 0);
+    return '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;margin-bottom:5px;' + (sin ? 'opacity:.6' : '') + '"><div style="min-width:0"><div style="font-size:.76rem;font-weight:700;color:var(--text)">' + escH(x.nombre) + '</div><div style="font-size:.62rem;color:var(--muted)">Stock: <strong style="color:' + (sin ? 'var(--red)' : bajo ? 'var(--amber)' : 'var(--green)') + '">' + (x.qty || 0) + '</strong> · Costo ' + L(x.costo) + (x.precio > 0 ? ' · Venta ' + L(x.precio) : '') + '</div></div>'
+      + '<div style="display:flex;gap:5px;align-items:center;flex-shrink:0"><input type="number" id="ci-q-' + i + '" class="pi" value="1" min="0" step="any" style="margin:0;width:58px;font-size:.74rem"><button type="button" onclick="cajaInvAgregar(' + i + ')" style="background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:6px;padding:6px 9px;font-size:.66rem;cursor:pointer;font-family:var(--font);font-weight:700">➕ Agregar</button></div></div>';
+  }).join('') + (_ciFiltrada.length > 60 ? '<div style="font-size:.62rem;color:var(--muted)">Mostrando 60 de ' + _ciFiltrada.length + ': use el buscador.</div>' : '')
+    : '<div style="text-align:center;color:var(--muted);font-size:.76rem;padding:16px">' + (inventario.length ? 'No hay artículos con ese nombre.' : 'Todavía no hay artículos en el inventario.') + '</div>';
+}
+function cajaInvAgregar(i) {
+  const x = _ciFiltrada[i]; if (!x) return;
+  const qty = Math.round(Math.max(0.001, plN(document.getElementById('ci-q-' + i).value) || 1) * 1000) / 1000;
+  const sumC = document.getElementById('ci-sumar-costo').checked, sumP = document.getElementById('ci-sumar-precio').checked;
+  if (qty > (x.qty || 0)) toast('⚠ En inventario solo hay ' + (x.qty || 0) + ' de ' + x.nombre, 'warn');
+  const aporteCosto = sumC ? plR2(plN(x.costo) * qty) : 0, aportePrecio = sumP ? plR2(plN(x.precio) * qty) : 0, frag = x.nombre + (qty !== 1 ? ' ×' + qty : '');
+  const sumar = (id, v) => { if (!v) return; const el = document.getElementById(id); el.value = String(plR2(plN(el.value) + v)); };
+  sumar('reg-costo', aporteCosto); sumar('reg-monto', aportePrecio);
+  const d = document.getElementById('reg-desc'); d.value = d.value.trim() ? d.value.trim() + ', ' + frag : frag;
+  cajaInvItems.push({ id: x.id, nombre: x.nombre, qty, aporteCosto, aportePrecio, frag });
+  try { prevDiezmo(); prevOfrenda(); prevComision(); } catch (e) {}
+  cajaInvChips(); toast('📦 ' + frag + ' agregado');
+}
+function cajaInvChips() {
+  const el = document.getElementById('cajainv-chips'); if (!el) return;
+  el.style.display = cajaInvItems.length ? 'flex' : 'none';
+  el.innerHTML = cajaInvItems.map((c, i) => '<span style="display:inline-flex;align-items:center;gap:5px;background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:14px;padding:3px 5px 3px 9px;font-size:.66rem;font-weight:700">📦 ' + escH(c.frag) + ' <button type="button" onclick="cajaInvQuitar(' + i + ')" title="Quitar" style="background:none;border:none;color:#ff6b6b;cursor:pointer;font-size:.8rem;line-height:1;padding:0 3px">✕</button></span>').join('')
+    + (cajaInvItems.length ? '<span style="font-size:.6rem;color:var(--muted);align-self:center">se descuentan al guardar</span>' : '');
+}
+function cajaInvQuitar(i) {
+  const c = cajaInvItems[i]; if (!c) return;
+  const restar = (id, v) => { if (!v) return; const el = document.getElementById(id); el.value = String(Math.max(0, plR2(plN(el.value) - v))); if (plN(el.value) === 0) el.value = ''; };
+  restar('reg-costo', c.aporteCosto); restar('reg-monto', c.aportePrecio);
+  const d = document.getElementById('reg-desc'); [', ' + c.frag, c.frag + ', ', c.frag].some(t => { if (d.value.indexOf(t) > -1) { d.value = d.value.replace(t, ''); return true; } return false; });
+  cajaInvItems.splice(i, 1);
+  try { prevDiezmo(); prevOfrenda(); prevComision(); } catch (e) {}
+  cajaInvChips();
+}
+/* Al guardar el movimiento: descuenta lo elegido y lo deja anotado en el registro (para devolverlo si se elimina) */
+function cajaInvAplicar(reg) {
+  if (!cajaInvItems.length) return;
+  const cambios = [];
+  cajaInvItems.forEach(it => { const x = inventario.find(v => v.id === it.id); if (!x) return; x.qty = Math.round(((x.qty || 0) - it.qty) * 1000) / 1000; cambios.push({ nombre: x.nombre, delta: it.qty, qty: x.qty, min: x.minstock }); });
+  reg.invItems = cajaInvItems.map(i => ({ id: i.id, qty: i.qty }));
+  invSave(); try { invRender(); } catch (e) {}
+  avisarInventario(cambios);
+  cajaInvItems = []; cajaInvChips();
+}
+
+/* ── Menús desplegables (Menú de secciones y Más) ── */
+function cerrarMenus() { document.querySelectorAll('.drop-panel.open').forEach(p => p.classList.remove('open')); }
+function toggleDrop(id, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  const p = document.getElementById(id), b = ev && ev.currentTarget, ya = p.classList.contains('open');
+  cerrarMenus(); if (ya) return;
+  p.classList.add('open');
+  const r = (b || p).getBoundingClientRect(), w = p.offsetWidth || 290;
+  p.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 120)) + 'px';
+  p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+}
+function menuMarcarActivo() {
+  const mb = document.getElementById('menu-btn'); if (!mb) return;
+  const propio = el => [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+  const act = document.querySelector('.tab-btn.active'), dentro = act && act.closest && act.closest('#menu-panel');
+  const alertas = [...document.querySelectorAll('#menu-panel .alerta-count')].reduce((a, b) => a + (parseInt(b.textContent, 10) || 0), 0);
+  mb.innerHTML = '☰ ' + (dentro ? escH(propio(act)) : 'Menú') + ' ▾' + (alertas ? ' <span class="alerta-count">' + alertas + '</span>' : '');
+  mb.classList.toggle('activo', !!dentro);
+}
+{ const _invRenderOrig = invRender; invRender = function () { const r = _invRenderOrig.apply(this, arguments); try { menuMarcarActivo(); } catch (e) {} return r; }; }
+document.addEventListener('click', e => { if (!e.target.closest || (!e.target.closest('.drop-panel') && !e.target.closest('[data-drop]'))) cerrarMenus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenus(); });
 
 function abrirDoc(d) {
   docPendiente = d;
