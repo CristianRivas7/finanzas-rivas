@@ -9201,7 +9201,11 @@ const NB_COLS = {
             localStorage.setItem('cr_clientes_rtn', JSON.stringify(m.rtn)); localStorage.setItem('cr_clientes_dir', JSON.stringify(m.dir)); localStorage.setItem('cr_telefonos', JSON.stringify(m.tel)); },
           ren: () => { try { renderCotizaciones(); } catch (e) {} } }
 };
-let nbSt = (() => { const s = _nbLs('cr_nube'); return { h: s.h || {}, m: s.m || {}, p: s.p || {}, init: !!s.init }; })();
+const NB_NAVV = () => { const o = {}; document.querySelectorAll('.nav-field').forEach(el => { o[el.id] = el.value; }); ['tc-usd', 'tc-eur', 'pocket-val'].forEach(i => { const el = document.getElementById(i); if (el) o[i] = el.value; }); return o; };
+NB_COLS.reg = { get: () => registros, set: v => { registros = v; try { ordenarRegistros(); } catch (e) {} }, ren: () => { try { calcular(); actualizarLog(); buildBancoFilter(); } catch (e) {} } };
+NB_COLS.sal = { get: () => [{ id: 'main', v: NB_NAVV() }], set: v => { const o = (v[0] && v[0].v) || {}; for (const i in o) { const el = document.getElementById(i); if (el) el.value = o[i]; } }, ren: () => { try { calcular(); } catch (e) {} } };
+NB_COLS.diez = { get: () => [{ id: 'main', dt: diezmoTotal, dh: diezmoHistorial, ot: ofrendaTotal, oh: ofrendaHistorial }], set: v => { const o = v[0] || {}; diezmoTotal = o.dt || 0; diezmoHistorial = o.dh || []; ofrendaTotal = o.ot || 0; ofrendaHistorial = o.oh || []; }, ren: () => { try { renderDiezmoHist(); renderOfrendaHist(); calcular(); } catch (e) {} } };
+let nbSt = (() => { const s = _nbLs('cr_nube'); return { h: s.h || {}, m: s.m || {}, p: s.p || {}, init: !!s.init, v18: !!s.v18, since: s.since || 0 }; })();
 function nbGuardarSt() { try { localStorage.setItem('cr_nube', JSON.stringify(nbSt)); } catch (e) {} }
 function nbHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
 function nbDoc(r) { return JSON.stringify(r, (k, v) => (k === 'imagen' || k === 'foto') ? undefined : v); }
@@ -9211,11 +9215,16 @@ function nbDetectar() {
   for (const t in NB_COLS) (NB_COLS[t].get() || []).forEach(r => {
     if (r == null || r.id == null) return;
     const id = String(r.id), k = t + '|' + id, js = nbDoc(r), hh = nbHash(js); vistos[k] = 1;
-    if (nbSt.h[k] !== hh) { nbSt.m[k] = (nbSt.h[k] === undefined && !nbSt.init) ? 1 : now; nbSt.h[k] = hh; nbSt.p[k] = { t, id, mod: nbSt.m[k], del: 0, json: js }; }
+    if (nbSt.h[k] !== hh) { const prim = !nbSt.init || (!nbSt.v18 && (t === 'reg' || t === 'sal' || t === 'diez')); nbSt.m[k] = (nbSt.h[k] === undefined && prim) ? 1 : now; nbSt.h[k] = hh;
+      if (js.length > 45000) console.warn('nube: documento muy grande, no se sube', k); else nbSt.p[k] = { t, id, mod: nbSt.m[k], del: 0, json: js }; }
   });
-  for (const k in nbSt.h) if (!vistos[k] && k.indexOf('cli|') !== 0) {
-    const i = k.indexOf('|'); nbSt.m[k] = now; delete nbSt.h[k]; nbSt.p[k] = { t: k.slice(0, i), id: k.slice(i + 1), mod: now, del: 1, json: '' };
-  }
+  const borrados = Object.keys(nbSt.h).filter(k => !vistos[k] && k.indexOf('cli|') !== 0 && k.indexOf('sal|') !== 0 && k.indexOf('diez|') !== 0);
+  const masivo = borrados.filter(k => k.indexOf('reg|') === 0).length > 25; /* borrado masivo de movimientos: no se propaga a otros dispositivos */
+  borrados.forEach(k => {
+    const i = k.indexOf('|'); delete nbSt.h[k];
+    if (masivo && k.indexOf('reg|') === 0) return;
+    nbSt.m[k] = now; nbSt.p[k] = { t: k.slice(0, i), id: k.slice(i + 1), mod: now, del: 1, json: '' };
+  });
 }
 let _nbBusy = false, _nbT = null;
 function nbSoon() { clearTimeout(_nbT); _nbT = setTimeout(() => nbSync(true), 2500); }
@@ -9224,17 +9233,18 @@ async function nbSync(silencioso) {
   try {
     nbDetectar(); nbGuardarSt();
     const pend = Object.keys(nbSt.p).map(k => nbSt.p[k]);
-    for (let i = 0; i < pend.length; i += 15) {
-      const pr = new URLSearchParams(); pr.append('action', 'docsGuardar'); pr.append('payload', JSON.stringify(pend.slice(i, i + 15)));
+    for (let i = 0; i < pend.length; i += 25) {
+      const pr = new URLSearchParams(); pr.append('action', 'docsGuardar'); pr.append('payload', JSON.stringify(pend.slice(i, i + 25)));
       await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: pr });
     }
-    const res = await (await fetch(GAS_URL + '?action=docsLista', { method: 'GET' })).json();
-    if (!res || !res.ok) throw new Error((res && res.error) || 'Actualice el Apps Script a v17');
+    const res = await (await fetch(GAS_URL + '?action=docsLista&since=' + (nbSt.since || 0), { method: 'GET' })).json();
+    if (!res || !res.ok) throw new Error((res && res.error) || 'Actualice el Apps Script a v18');
     const rem = {}; res.docs.forEach(d => { rem[d.t + '|' + d.id] = d; });
-    for (const k in nbSt.p) { const r = rem[k]; if (r && r.mod >= nbSt.p[k].mod) delete nbSt.p[k]; }
+    for (const k in nbSt.p) { const r = rem[k]; if (r && r.mod >= nbSt.p[k].mod) delete nbSt.p[k]; else { nbSt.p[k].tries = (nbSt.p[k].tries || 0) + 1; if (nbSt.p[k].tries > 3) delete nbSt.p[k]; } }
     const cambios = {}, nuevos = {};
     res.docs.forEach(d => {
-      const k = d.t + '|' + d.id, col = NB_COLS[d.t]; if (!col || nbSt.p[k] || d.mod <= (nbSt.m[k] || 0)) return;
+      const k = d.t + '|' + d.id, col = NB_COLS[d.t]; const adopta = !nbSt.v18 && (d.t === 'sal' || d.t === 'diez') && (nbSt.m[k] || 0) <= 1;
+      if (!col || nbSt.p[k] || (d.mod <= (nbSt.m[k] || 0) && !adopta)) return;
       const arr = (nuevos[d.t] || col.get()).slice(), i = arr.findIndex(r => String(r.id) === d.id);
       if (d.del) { if (i > -1) arr.splice(i, 1); delete nbSt.h[k]; }
       else { let o; try { o = JSON.parse(d.json); } catch (e) { return; }
@@ -9244,15 +9254,17 @@ async function nbSync(silencioso) {
     });
     const ts = Object.keys(cambios);
     ts.forEach(t => NB_COLS[t].set(nuevos[t]));
-    nbSt.init = true; nbGuardarSt();
+    nbSt.init = true; nbSt.v18 = true; if (res.max) nbSt.since = Math.max(nbSt.since || 0, res.max); nbGuardarSt();
     if (ts.length) { _saveAllOrig(); ts.forEach(t => { try { NB_COLS[t].ren(); } catch (e) {} }); try { poblarSelectorProyectos(); } catch (e) {}
       if (!silencioso) toast('☁️ Datos actualizados desde otro dispositivo'); }
+    else if (!silencioso) toast('☁️ Nube v17 al día · ' + res.docs.length + ' datos nuevos de Google · pendientes de subir: ' + Object.keys(nbSt.p).length);
   } catch (e) { if (!silencioso) toast('No se pudo sincronizar: ' + e.message, 'err'); console.warn('nube:', e); }
   finally { _nbBusy = false; }
 }
 const _saveAllOrig = saveAll;
 saveAll = function () { _saveAllOrig.apply(this, arguments); nbSoon(); };
 ['setEmpleados', 'setPlanillas'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = function () { const r = f.apply(this, arguments); nbSoon(); return r; }; });
+const _syncGASOrig = syncGAS; syncGAS = function () { const r = _syncGASOrig.apply(this, arguments); nbSync(false); return r; };
 setInterval(() => { if (!document.hidden) nbSync(true); }, 45000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) nbSoon(); });
 window.addEventListener('online', nbSoon);
