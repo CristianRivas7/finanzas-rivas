@@ -3874,7 +3874,7 @@ function renderProyectos() {
           <button onclick="docProyecto('${p.id}')" style="background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">🧾 PDF</button>
           <button onclick="editarProyecto('${p.id}')" style="background:var(--blue-bg);border:1px solid var(--bd2);
             color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">✏️ Editar</button>
-          <button onclick="eliminarProyecto('${p.id}')" style="background:var(--red-bg);border:1px solid #3d0a0a;
+          ${aprBot('proy',p.id)}<button onclick="eliminarProyecto('${p.id}')" style="background:var(--red-bg);border:1px solid #3d0a0a;
             color:var(--red);border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">🗑️</button>
         </div>
       </div>
@@ -6001,8 +6001,8 @@ function renderGastosPersonales() {
         </div>
         <div style="text-align:right;flex-shrink:0">
           <div style="font-family:var(--mono);color:var(--red);font-size:1rem;font-weight:700">−L ${fmt(g.monto)}</div>
-          <div style="display:flex;gap:4px;margin-top:5px;justify-content:flex-end">
-            ${g.imagen ? `<button onclick="verImagen('${g.imagen.substring(0,30)}...')" style="background:var(--s3);border:1px solid var(--bd2);color:var(--muted);border-radius:4px;padding:3px 7px;font-size:.6rem;cursor:pointer;font-family:var(--font)" onclick="verImagen(gastosPersonales.find(x=>x.id==${g.id}).imagen)">📷</button>` : ''}
+          <div style="display:flex;gap:4px;margin-top:5px;justify-content:flex-end;flex-wrap:wrap">
+            ${aprBot('gper',g.id)}${g.imagen ? `<button onclick="verImagen('${g.imagen.substring(0,30)}...')" style="background:var(--s3);border:1px solid var(--bd2);color:var(--muted);border-radius:4px;padding:3px 7px;font-size:.6rem;cursor:pointer;font-family:var(--font)" onclick="verImagen(gastosPersonales.find(x=>x.id==${g.id}).imagen)">📷</button>` : ''}
             <button onclick="editarGastoPersonal(${g.id})" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:4px;padding:3px 7px;font-size:.6rem;cursor:pointer;font-family:var(--font);font-weight:700">✏️</button>
             <button onclick="eliminarGastoPersonal(${g.id})" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:4px;padding:3px 7px;font-size:.6rem;cursor:pointer;font-family:var(--font);font-weight:700">🗑️</button>
           </div>
@@ -6424,7 +6424,7 @@ function renderCreditos() {
           ${(c.tipo === 'dado' && c.saldo > 0) ? `<button onclick="recordarPagoCredito(${c.id})" style="background:#2a2208;border:1px solid #5a4a10;color:#fbbf24;border-radius:5px;padding:4px 8px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">📲 Cobrar</button>` : ''}
           <button onclick="docCredito(${c.id})" style="background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:5px;padding:4px 8px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">🧾 PDF</button>
           <button onclick="editarCredito(${c.id})" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 8px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">✏️</button>
-          <button onclick="eliminarCredito(${c.id})" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 8px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">🗑️</button>
+          ${aprBot('cred',c.id)}<button onclick="eliminarCredito(${c.id})" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 8px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">🗑️</button>
         </div>
       </div>
     </div>`;
@@ -7840,7 +7840,7 @@ function renderPlanilla() {
   document.getElementById('pl-empleados').innerHTML = emps.length ? emps.map(e => '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;' + (e.activo === false ? 'opacity:.55' : '') + '"><div style="min-width:0"><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(e.nombre) + (e.activo === false ? ' <span style="font-size:.6rem;color:var(--muted)">(inactivo)</span>' : '') + '</div><div style="font-size:.64rem;color:var(--muted)">' + escH(e.cargo || 'Sin cargo') + ' · ' + escH(e.periodicidad || 'mensual') + ' · ' + L(e.salario) + '</div></div><div style="display:flex;gap:5px;flex-shrink:0"><button onclick="abrirEmpleado(\'' + e.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️</button><button onclick="eliminarEmpleado(\'' + e.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div>').join('')
     : '<div style="text-align:center;color:var(--muted);font-size:.76rem;padding:16px">Todavía no hay empleados. Agregue el primero con "➕ Empleado" (no hay límite).</div>';
   document.getElementById('pl-historial').innerHTML = pls.length ? pls.map(p => { const t = totalesPlanilla(p.lineas), pag = p.estado === 'pagada';
-    return '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(p.periodo) + ' <span style="font-size:.6rem;background:' + (pag ? 'var(--grn-bg)' : 'var(--amb-bg)') + ';color:' + (pag ? 'var(--green)' : 'var(--amber)') + ';padding:1px 8px;border-radius:10px;font-weight:700">' + (pag ? '✅ Pagada' : '📝 Borrador') + '</span></div><div style="font-size:.64rem;color:var(--muted)">' + t.n + ' empleado' + (t.n === 1 ? '' : 's') + ' · ' + fechaIsoHN(p.desde) + ' al ' + fechaIsoHN(p.hasta) + '</div></div><div style="display:flex;align-items:center;gap:6px"><span style="font-family:var(--mono);font-weight:800;color:var(--green)">' + L(t.neto) + '</span><button onclick="abrirPlanilla(\'' + p.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️ Abrir</button><button onclick="eliminarPlanilla(\'' + p.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div></div>'; }).join('')
+    return '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(p.periodo) + ' <span style="font-size:.6rem;background:' + (pag ? 'var(--grn-bg)' : 'var(--amb-bg)') + ';color:' + (pag ? 'var(--green)' : 'var(--amber)') + ';padding:1px 8px;border-radius:10px;font-weight:700">' + (pag ? '✅ Pagada' : '📝 Borrador') + '</span></div><div style="font-size:.64rem;color:var(--muted)">' + t.n + ' empleado' + (t.n === 1 ? '' : 's') + ' · ' + fechaIsoHN(p.desde) + ' al ' + fechaIsoHN(p.hasta) + '</div></div><div style="display:flex;align-items:center;gap:6px"><span style="font-family:var(--mono);font-weight:800;color:var(--green)">' + L(t.neto) + '</span>' + aprBot('plan', p.id) + '<button onclick="abrirPlanilla(\'' + p.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️ Abrir</button><button onclick="eliminarPlanilla(\'' + p.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div></div>'; }).join('')
     : '<div style="text-align:center;color:var(--muted);font-size:.76rem;padding:16px">Todavía no hay planillas. Cree la primera con "🧾 Nueva planilla".</div>';
 }
 
@@ -9182,6 +9182,118 @@ function exportarReporteCSV() {
   toast('Reporte exportado ✓');
 }
 
+
+/* ═══════════════════════════════════════════════════════
+   NUBE v17 — mismos datos en teléfono, tablet y laptop
+   + Aprobar y pasar a Caja / Rechazado
+   ═══════════════════════════════════════════════════════ */
+function _nbLs(k) { try { return JSON.parse(localStorage.getItem(k) || '{}'); } catch (e) { return {}; } }
+const NB_COLS = {
+  proy: { get: () => proyectos, set: v => { proyectos = v; }, ren: () => renderProyectos() },
+  cred: { get: () => creditos, set: v => { creditos = v; }, ren: () => renderCreditos() },
+  gper: { get: () => gastosPersonales, set: v => { gastosPersonales = v; }, ren: () => renderGastosPersonales() },
+  emp:  { get: () => getEmpleados(), set: v => localStorage.setItem('cr_empleados', JSON.stringify(v)), ren: () => renderPlanilla() },
+  plan: { get: () => getPlanillas(), set: v => localStorage.setItem('cr_planillas', JSON.stringify(v)), ren: () => renderPlanilla() },
+  cli:  { get: () => { const m = { rtn: _nbLs('cr_clientes_rtn'), dir: _nbLs('cr_clientes_dir'), tel: _nbLs('cr_telefonos') }, ks = {};
+            ['rtn', 'dir', 'tel'].forEach(f => Object.keys(m[f]).forEach(k => ks[k] = 1));
+            return Object.keys(ks).map(k => ({ id: k, rtn: m.rtn[k] || '', dir: m.dir[k] || '', tel: m.tel[k] || '' })); },
+          set: v => { const m = { rtn: {}, dir: {}, tel: {} }; v.forEach(c => ['rtn', 'dir', 'tel'].forEach(f => { if (c[f]) m[f][c.id] = c[f]; }));
+            localStorage.setItem('cr_clientes_rtn', JSON.stringify(m.rtn)); localStorage.setItem('cr_clientes_dir', JSON.stringify(m.dir)); localStorage.setItem('cr_telefonos', JSON.stringify(m.tel)); },
+          ren: () => { try { renderCotizaciones(); } catch (e) {} } }
+};
+let nbSt = (() => { const s = _nbLs('cr_nube'); return { h: s.h || {}, m: s.m || {}, p: s.p || {}, init: !!s.init }; })();
+function nbGuardarSt() { try { localStorage.setItem('cr_nube', JSON.stringify(nbSt)); } catch (e) {} }
+function nbHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return String(h); }
+function nbDoc(r) { return JSON.stringify(r, (k, v) => (k === 'imagen' || k === 'foto') ? undefined : v); }
+function nbBuscar(t, id) { const c = NB_COLS[t]; return c ? c.get().find(r => String(r.id) === String(id)) : null; }
+function nbDetectar() {
+  const now = Date.now(), vistos = {};
+  for (const t in NB_COLS) (NB_COLS[t].get() || []).forEach(r => {
+    if (r == null || r.id == null) return;
+    const id = String(r.id), k = t + '|' + id, js = nbDoc(r), hh = nbHash(js); vistos[k] = 1;
+    if (nbSt.h[k] !== hh) { nbSt.m[k] = (nbSt.h[k] === undefined && !nbSt.init) ? 1 : now; nbSt.h[k] = hh; nbSt.p[k] = { t, id, mod: nbSt.m[k], del: 0, json: js }; }
+  });
+  for (const k in nbSt.h) if (!vistos[k] && k.indexOf('cli|') !== 0) {
+    const i = k.indexOf('|'); nbSt.m[k] = now; delete nbSt.h[k]; nbSt.p[k] = { t: k.slice(0, i), id: k.slice(i + 1), mod: now, del: 1, json: '' };
+  }
+}
+let _nbBusy = false, _nbT = null;
+function nbSoon() { clearTimeout(_nbT); _nbT = setTimeout(() => nbSync(true), 2500); }
+async function nbSync(silencioso) {
+  if (_nbBusy) return; _nbBusy = true;
+  try {
+    nbDetectar(); nbGuardarSt();
+    const pend = Object.keys(nbSt.p).map(k => nbSt.p[k]);
+    for (let i = 0; i < pend.length; i += 15) {
+      const pr = new URLSearchParams(); pr.append('action', 'docsGuardar'); pr.append('payload', JSON.stringify(pend.slice(i, i + 15)));
+      await fetch(GAS_URL, { method: 'POST', mode: 'no-cors', body: pr });
+    }
+    const res = await (await fetch(GAS_URL + '?action=docsLista', { method: 'GET' })).json();
+    if (!res || !res.ok) throw new Error((res && res.error) || 'Actualice el Apps Script a v17');
+    const rem = {}; res.docs.forEach(d => { rem[d.t + '|' + d.id] = d; });
+    for (const k in nbSt.p) { const r = rem[k]; if (r && r.mod >= nbSt.p[k].mod) delete nbSt.p[k]; }
+    const cambios = {}, nuevos = {};
+    res.docs.forEach(d => {
+      const k = d.t + '|' + d.id, col = NB_COLS[d.t]; if (!col || nbSt.p[k] || d.mod <= (nbSt.m[k] || 0)) return;
+      const arr = (nuevos[d.t] || col.get()).slice(), i = arr.findIndex(r => String(r.id) === d.id);
+      if (d.del) { if (i > -1) arr.splice(i, 1); delete nbSt.h[k]; }
+      else { let o; try { o = JSON.parse(d.json); } catch (e) { return; }
+        if (i > -1) { ['imagen', 'foto'].forEach(f => { if (arr[i][f] && !o[f]) o[f] = arr[i][f]; }); arr[i] = o; } else arr.push(o);
+        nbSt.h[k] = nbHash(nbDoc(o)); }
+      nbSt.m[k] = d.mod; nuevos[d.t] = arr; cambios[d.t] = 1;
+    });
+    const ts = Object.keys(cambios);
+    ts.forEach(t => NB_COLS[t].set(nuevos[t]));
+    nbSt.init = true; nbGuardarSt();
+    if (ts.length) { _saveAllOrig(); ts.forEach(t => { try { NB_COLS[t].ren(); } catch (e) {} }); try { poblarSelectorProyectos(); } catch (e) {}
+      if (!silencioso) toast('☁️ Datos actualizados desde otro dispositivo'); }
+  } catch (e) { if (!silencioso) toast('No se pudo sincronizar: ' + e.message, 'err'); console.warn('nube:', e); }
+  finally { _nbBusy = false; }
+}
+const _saveAllOrig = saveAll;
+saveAll = function () { _saveAllOrig.apply(this, arguments); nbSoon(); };
+['setEmpleados', 'setPlanillas'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = function () { const r = f.apply(this, arguments); nbSoon(); return r; }; });
+setInterval(() => { if (!document.hidden) nbSync(true); }, 45000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) nbSoon(); });
+window.addEventListener('online', nbSoon);
+setTimeout(nbSoon, 3500);
+
+/* ── Aprobar y pasar a Caja / Rechazado ── */
+function aprBot(t, id) {
+  const o = nbBuscar(t, id) || {}, a = o.aprob || '', q = "'" + t + "','" + String(id).replace(/'/g, '') + "'";
+  const b = (txt, fn, sty) => '<button onclick="' + fn + '" style="' + sty + ';border-radius:5px;padding:4px 9px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">' + txt + '</button>';
+  return (a ? '<span style="font-size:.6rem;font-weight:800;border-radius:10px;padding:2px 8px;align-self:center;' + (a === 'aprobado' ? 'color:#4ade80;border:1px solid #14532d' : 'color:var(--red);border:1px solid #3d0a0a') + '">' + (a === 'aprobado' ? '✅ Aprobado' : '✕ Rechazado') + '</span>' : '')
+    + (a !== 'aprobado' ? b('✅ Aprobar y pasar a Caja', 'aprobarCaja(' + q + ')', 'background:#0d2a1c;border:1px solid #14532d;color:#4ade80') : '')
+    + (a !== 'rechazado' ? b('✕ Rechazado', "aprSet(" + q + ",'rechazado')", 'background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red)') : '')
+    + (a ? b('↩ Reabrir', "aprSet(" + q + ",'')", 'background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue)') : '');
+}
+function aprSet(t, id, val) {
+  const o = nbBuscar(t, id); if (!o) return;
+  if (val === 'rechazado' && !confirm('¿Marcar como RECHAZADO?')) return;
+  o.aprob = val; o.aprobFecha = val ? fechaHN(new Date()) : '';
+  if (t === 'plan') setPlanillas(getPlanillas().map(x => x.id === o.id ? o : x)); else if (t === 'emp') setEmpleados(getEmpleados().map(x => x.id === o.id ? o : x)); else saveAll();
+  if (t === 'proy') { try { enviarProyectoAGAS(o, 'guardar'); } catch (e) {} }
+  try { NB_COLS[t].ren(); } catch (e) {}
+  toast(val === 'aprobado' ? '✅ Aprobado' : val === 'rechazado' ? '✕ Rechazado' : '↩ Reabierto');
+}
+function nbCaja(tipo, cliente, desc, monto) {
+  const btn = document.querySelector('.tab-btn[onclick*="view-main"]'); tab('view-main', btn || document.createElement('button'));
+  setType(tipo); try { toggleClienteProv(tipo === 'IN' ? 'cliente' : 'proveedor'); } catch (e) {}
+  const set = (i, v) => { const el = document.getElementById(i); if (el) el.value = v; };
+  if (tipo === 'IN') set('reg-cliente', cliente || ''); set('reg-desc', desc || ''); set('reg-monto', monto ? String(monto) : '');
+  try { prevComision(); prevDiezmo(); prevOfrenda(); } catch (e) {}
+  toast('💵 Datos cargados en Cajas. Elija el método de pago y presione GUARDAR MOVIMIENTO');
+}
+function aprobarCaja(t, id) {
+  const o = nbBuscar(t, id); if (!o) return;
+  if (t === 'plan') { if (!confirm('¿Aprobar la planilla ' + (o.periodo || '') + '?\n\nSe abrirá para que elija la cuenta y la pague desde Caja.')) return; aprSet(t, id, 'aprobado'); abrirPlanilla(o.id); return; }
+  let tipo, cliente = '', desc, monto;
+  if (t === 'proy') { const r = resumenProyecto(o); tipo = 'IN'; cliente = o.cliente; desc = o.nombre; monto = r.saldo > 0 ? r.saldo.toFixed(2) : ''; }
+  else if (t === 'cred') { tipo = o.tipo === 'dado' ? 'IN' : 'OUT'; cliente = o.persona || o.cliente || o.nombre || ''; desc = 'Crédito ' + (cliente || ''); monto = o.saldo > 0 ? Number(o.saldo).toFixed(2) : ''; }
+  else { tipo = 'OUT'; desc = o.desc; monto = o.monto; }
+  const m = prompt('Monto que pasará a Caja (' + (tipo === 'IN' ? 'ingreso' : 'egreso') + ') — L:', monto || ''); if (m === null) return;
+  aprSet(t, id, 'aprobado'); nbCaja(tipo, cliente, desc, parseFloat(m) || '');
+}
 </script>
 </body>
 </html>
