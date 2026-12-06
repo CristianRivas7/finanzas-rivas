@@ -2356,6 +2356,11 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
         <select id="empl-period" class="pi" style="margin:0;flex:1"><option value="mensual">Pago mensual</option><option value="quincenal">Pago quincenal</option><option value="semanal">Pago semanal</option></select>
         <input type="number" id="empl-salario" class="pi" min="0" step="0.01" placeholder="Salario por período (L) *" style="margin:0;flex:1;min-width:0">
       </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <select id="empl-tipo" class="pi" onchange="emplTipoCambio()" style="margin:0;flex:2;min-width:150px"><option value="periodo">Se le paga: sueldo fijo por período</option><option value="dia">Se le paga: por día trabajado</option><option value="hora">Se le paga: por hora trabajada</option></select>
+        <input type="number" id="empl-vdia" class="pi" min="0" step="0.01" placeholder="Valor por día (L)" style="margin:0;flex:1;min-width:0">
+        <input type="number" id="empl-vhora" class="pi" min="0" step="0.01" placeholder="Valor por hora (L)" style="margin:0;flex:1;min-width:0">
+      </div>
       <div style="font-size:.58rem;color:var(--muted);font-weight:700;text-transform:uppercase;margin-top:4px">Deducciones habituales (se pueden cambiar en cada planilla)</div>
       <div style="display:flex;gap:6px"><input type="number" id="empl-ihss" class="pi" min="0" step="0.01" placeholder="IHSS %" style="margin:0;flex:1;min-width:0"><input type="number" id="empl-techo" class="pi" min="0" step="0.01" placeholder="Techo IHSS (L, opcional)" style="margin:0;flex:1;min-width:0"></div>
       <div style="display:flex;gap:6px"><input type="number" id="empl-rap" class="pi" min="0" step="0.01" placeholder="RAP %" style="margin:0;flex:1;min-width:0"><input type="number" id="empl-isr" class="pi" min="0" step="0.01" placeholder="ISR por período (L)" style="margin:0;flex:1;min-width:0"></div>
@@ -7860,9 +7865,24 @@ function deduccionesSegunEmpleado(e, devengado) {
   const baseIhss = plN(e.ihssTecho) > 0 ? Math.min(devengado, plN(e.ihssTecho)) : devengado;
   return { ihss: plR2(baseIhss * plN(e.ihssPct) / 100), rap: plR2(devengado * plN(e.rapPct) / 100) };
 }
+function plValorDiaDerivado(e) { const d = { mensual: 30, quincenal: 15, semanal: 7 }[e.periodicidad || 'mensual'] || 30; return plR2(plN(e.salario) / d); }
+function plSueldo(l) {
+  const m = l.modo || 'periodo';
+  if (m === 'dia') return plR2((plN(l.dias) + 2 * plN(l.diasDobles)) * plN(l.valorDia));
+  if (m === 'hora') return plR2(plN(l.horas) * plN(l.valorHora));
+  return plN(l.salario);
+}
+function plAjustarLinea(l) {
+  if ((l.modo || 'periodo') !== 'periodo') l.salario = plSueldo(l);
+  if (!l.heManual && plN(l.valorHora) > 0) l.heValor = plR2(plN(l.valorHora) * (1 + plN(l.heRecargo) / 100));
+}
 function lineaPorDefecto(e) {
-  const d = deduccionesSegunEmpleado(e, plN(e.salario));
-  return { empId: e.id, nombre: e.nombre, identidad: e.identidad || '', cargo: e.cargo || '', salario: plN(e.salario), heHoras: '', heValor: '', bonos: '', otrasPerc: '', ihss: d.ihss, rap: d.rap, isr: plN(e.isr), prestamo: plN(e.prestamo), otrasDed: '' };
+  const tipo = e.tipoPago || 'periodo', vd = plN(e.valorDia) || plValorDiaDerivado(e), vh = plN(e.valorHora) || plR2(vd / 8);
+  const l = { empId: e.id, nombre: e.nombre, identidad: e.identidad || '', cargo: e.cargo || '', modo: tipo, valorDia: vd, valorHora: vh, dias: '', diasDobles: '', horas: '', heRecargo: 25,
+    salario: tipo === 'periodo' ? plN(e.salario) : 0, heHoras: '', heValor: '', bonos: '', otrasPerc: '', ihss: 0, rap: 0, isr: plN(e.isr), prestamo: plN(e.prestamo), otrasDed: '' };
+  plAjustarLinea(l);
+  const d = deduccionesSegunEmpleado(e, plN(l.salario)); l.ihss = d.ihss; l.rap = d.rap;
+  return l;
 }
 function totalesPlanilla(lineas) {
   const t = { n: lineas.length, perc: 0, ded: 0, neto: 0 };
@@ -7878,7 +7898,7 @@ function renderPlanilla() {
   const card = (t, v, c) => '<div style="background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:9px 11px;text-align:center"><div style="font-size:.56rem;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">' + t + '</div><div style="font-family:var(--mono);font-size:.95rem;font-weight:700;color:' + (c || 'var(--text)') + '">' + v + '</div></div>';
   const ult = pls[0];
   document.getElementById('pl-resumen').innerHTML = card('Empleados activos', act.length) + card('Por pagar cada período', L(act.reduce((a, e) => a + plN(e.salario), 0)), 'var(--amber)') + card('Última planilla', ult ? L(totalesPlanilla(ult.lineas).neto) : '—', 'var(--green)');
-  document.getElementById('pl-empleados').innerHTML = emps.length ? emps.map(e => '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;' + (e.activo === false ? 'opacity:.55' : '') + '"><div style="min-width:0"><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(e.nombre) + (e.activo === false ? ' <span style="font-size:.6rem;color:var(--muted)">(inactivo)</span>' : '') + '</div><div style="font-size:.64rem;color:var(--muted)">' + escH(e.cargo || 'Sin cargo') + ' · ' + escH(e.periodicidad || 'mensual') + ' · ' + L(e.salario) + '</div></div><div style="display:flex;gap:5px;flex-shrink:0"><button onclick="abrirEmpleado(\'' + e.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️</button><button onclick="eliminarEmpleado(\'' + e.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div>').join('')
+  document.getElementById('pl-empleados').innerHTML = emps.length ? emps.map(e => '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px;display:flex;justify-content:space-between;gap:8px;align-items:center;' + (e.activo === false ? 'opacity:.55' : '') + '"><div style="min-width:0"><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(e.nombre) + (e.activo === false ? ' <span style="font-size:.6rem;color:var(--muted)">(inactivo)</span>' : '') + '</div><div style="font-size:.64rem;color:var(--muted)">' + escH(e.cargo || 'Sin cargo') + ' · ' + escH(e.periodicidad || 'mensual') + ' · ' + ((e.tipoPago === 'dia') ? L(e.valorDia) + ' por día' : (e.tipoPago === 'hora') ? L(e.valorHora) + ' por hora' : L(e.salario)) + '</div></div><div style=\"display:flex;gap:5px;flex-shrink:0\"><button onclick="abrirEmpleado(\'' + e.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️</button><button onclick="eliminarEmpleado(\'' + e.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div>').join('')
     : '<div style="text-align:center;color:var(--muted);font-size:.76rem;padding:16px">Todavía no hay empleados. Agregue el primero con "➕ Empleado" (no hay límite).</div>';
   document.getElementById('pl-historial').innerHTML = pls.length ? pls.map(p => { const t = totalesPlanilla(p.lineas), pag = p.estado === 'pagada';
     return '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:9px 12px"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><div><div style="font-weight:800;font-size:.8rem;color:var(--text)">' + escH(p.periodo) + ' <span style="font-size:.6rem;background:' + (pag ? 'var(--grn-bg)' : 'var(--amb-bg)') + ';color:' + (pag ? 'var(--green)' : 'var(--amber)') + ';padding:1px 8px;border-radius:10px;font-weight:700">' + (pag ? '✅ Pagada' : '📝 Borrador') + '</span></div><div style="font-size:.64rem;color:var(--muted)">' + t.n + ' empleado' + (t.n === 1 ? '' : 's') + ' · ' + fechaIsoHN(p.desde) + ' al ' + fechaIsoHN(p.hasta) + '</div></div><div style="display:flex;align-items:center;gap:6px"><span style="font-family:var(--mono);font-weight:800;color:var(--green)">' + L(t.neto) + '</span>' + aprBot('plan', p.id) + '<button onclick="abrirPlanilla(\'' + p.id + '\')" style="background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">✏️ Abrir</button><button onclick="eliminarPlanilla(\'' + p.id + '\')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:5px;padding:4px 9px;font-size:.66rem;cursor:pointer">🗑️</button></div></div></div>'; }).join('')
@@ -7893,6 +7913,7 @@ function abrirEmpleado(id) {
   set('id', e ? e.id : ''); set('nombre', e ? e.nombre : ''); set('identidad', e ? e.identidad : ''); set('cargo', e ? e.cargo : ''); set('tel', e ? e.tel : '');
   set('ingreso', e ? e.ingreso : ''); set('period', e ? e.periodicidad : 'mensual'); set('salario', e ? e.salario : ''); set('ihss', e ? e.ihssPct : ''); set('techo', e ? e.ihssTecho : '');
   set('rap', e ? e.rapPct : ''); set('isr', e ? e.isr : ''); set('prestamo', e ? e.prestamo : '');
+  set('tipo', e ? (e.tipoPago || 'periodo') : 'periodo'); set('vdia', e ? e.valorDia : ''); set('vhora', e ? e.valorHora : ''); emplTipoCambio();
   document.getElementById('empl-activo').checked = e ? e.activo !== false : true;
   document.getElementById('modal-empleado').classList.add('open');
 }
@@ -7901,8 +7922,11 @@ function guardarEmpleado() {
   const v = k => document.getElementById('empl-' + k).value;
   const nombre = v('nombre').trim(), salario = plN(v('salario'));
   if (!nombre) { toast('Escriba el nombre del empleado', 'err'); return; }
-  if (salario <= 0) { toast('Escriba el salario por período', 'err'); return; }
-  const emp = { id: v('id') || idUnico('emp'), nombre, identidad: v('identidad').trim(), cargo: v('cargo').trim(), tel: v('tel').trim(), ingreso: v('ingreso'), periodicidad: v('period') || 'mensual', salario,
+  const tipoPago = v('tipo') || 'periodo';
+  if (tipoPago === 'periodo' && salario <= 0) { toast('Escriba el salario por período', 'err'); return; }
+  if (tipoPago === 'dia' && plN(v('vdia')) <= 0) { toast('Escriba el valor por día', 'err'); return; }
+  if (tipoPago === 'hora' && plN(v('vhora')) <= 0) { toast('Escriba el valor por hora', 'err'); return; }
+  const emp = { id: v('id') || idUnico('emp'), nombre, identidad: v('identidad').trim(), cargo: v('cargo').trim(), tel: v('tel').trim(), ingreso: v('ingreso'), periodicidad: v('period') || 'mensual', salario, tipoPago, valorDia: plN(v('vdia')), valorHora: plN(v('vhora')),
     ihssPct: plN(v('ihss')), ihssTecho: plN(v('techo')), rapPct: plN(v('rap')), isr: plN(v('isr')), prestamo: plN(v('prestamo')), activo: document.getElementById('empl-activo').checked };
   const arr = getEmpleados(), i = arr.findIndex(x => x.id === emp.id);
   if (i > -1) arr[i] = emp; else arr.push(emp);
@@ -7949,18 +7973,43 @@ function plAgregarEmpleado() {
 }
 function plQuitarLinea(i) { _pl.lineas.splice(i, 1); plRenderLineas(); plRefrescarSelectorEmpleados(); plActualizarTotales(); }
 function plRenderLineas() {
-  const campo = (i, k, t, v) => '<label style="display:flex;flex-direction:column;gap:2px;font-size:.56rem;color:var(--muted);font-weight:700"><span>' + t + '</span><input type="number" class="pi" step="0.01" min="0" value="' + escH(v === 0 ? 0 : (v || '')) + '" oninput="plEdit(' + i + ',\'' + k + '\',this.value)" style="margin:0;font-size:.74rem;min-width:0"></label>';
+  const campo = (i, k, t, v, ro) => '<label style=\"display:flex;flex-direction:column;gap:2px;font-size:.56rem;color:var(--muted);font-weight:700\"><span>' + t + '</span><input type=\"number\" id=\"plf-' + i + '-' + k + '\" class=\"pi\" step=\"0.01\" min=\"0\"' + (ro ? ' readonly title=\"Se calcula solo\" style=\"opacity:.75\"' : '') + ' value=\"' + escH(v === 0 ? 0 : (v || '')) + '" oninput="plEdit(' + i + ',\'' + k + '\',this.value)" style="margin:0;font-size:.74rem;min-width:0"></label>';
   document.getElementById('pl-lineas').innerHTML = _pl.lineas.length ? _pl.lineas.map((l, i) => '<details ' + (_pl.lineas.length <= 3 ? 'open' : '') + ' style="background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:6px"><summary style="cursor:pointer;display:flex;justify-content:space-between;gap:8px;list-style:none;align-items:center"><span style="font-size:.78rem;font-weight:800;color:var(--text)">' + escH(l.nombre) + ' <span style="font-size:.6rem;color:var(--muted);font-weight:600">' + escH(l.cargo || '') + '</span></span><span id="pl-neto-' + i + '" style="font-family:var(--mono);font-weight:800;color:var(--green);font-size:.8rem"></span></summary>'
-    + '<div style="font-size:.58rem;color:var(--blue);font-weight:800;text-transform:uppercase;margin:8px 0 4px">Percepciones</div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">' + campo(i, 'salario', 'Salario', l.salario) + campo(i, 'heHoras', 'Horas extra', l.heHoras) + campo(i, 'heValor', 'Valor por hora extra', l.heValor) + campo(i, 'bonos', 'Bonos / comisiones', l.bonos) + campo(i, 'otrasPerc', 'Otras percepciones', l.otrasPerc) + '</div>'
+    + '<div style="font-size:.58rem;color:var(--blue);font-weight:800;text-transform:uppercase;margin:8px 0 4px\">Cálculo del pago</div><div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px\"><label style=\"display:flex;flex-direction:column;gap:2px;font-size:.56rem;color:var(--muted);font-weight:700\"><span>Forma de pago</span><select class=\"pi\" onchange=\"plModo(' + i + ',this.value)\" style=\"margin:0;font-size:.74rem\"><option value=\"periodo\"' + ((l.modo || 'periodo') === 'periodo' ? ' selected' : '') + '>Período completo</option><option value=\"dia\"' + (l.modo === 'dia' ? ' selected' : '') + '>Por días</option><option value=\"hora\"' + (l.modo === 'hora' ? ' selected' : '') + '>Por horas</option></select></label>'
+      + (l.modo === 'dia' ? campo(i, 'dias', 'Días trabajados (ej. 2.5)', l.dias) + campo(i, 'diasDobles', 'Días dobles (feriado/descanso)', l.diasDobles) + campo(i, 'valorDia', 'Valor por día', l.valorDia) : '')
+      + (l.modo === 'hora' ? campo(i, 'horas', 'Horas trabajadas', l.horas) : '')
+      + campo(i, 'valorHora', 'Valor por hora (base de extras)', l.valorHora) + campo(i, 'heRecargo', 'Recargo hora extra (%)', l.heRecargo)
+      + '</div><div style=\"font-size:.58rem;color:var(--blue);font-weight:800;text-transform:uppercase;margin:8px 0 4px\">Percepciones</div><div style=\"display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px\">' + campo(i, 'salario', (l.modo === 'dia' || l.modo === 'hora') ? 'Sueldo del período (calculado)' : 'Salario', l.salario, l.modo === 'dia' || l.modo === 'hora') + campo(i, 'heHoras', 'Horas extra', l.heHoras) + campo(i, 'heValor', 'Valor por hora extra', l.heValor) + campo(i, 'bonos', 'Bonos / comisiones', l.bonos) + campo(i, 'otrasPerc', 'Otras percepciones', l.otrasPerc) + '</div>'
     + '<div style="font-size:.58rem;color:var(--red);font-weight:800;text-transform:uppercase;margin:8px 0 4px;display:flex;justify-content:space-between;align-items:center"><span>Deducciones</span><button type="button" onclick="plRecalcDed(' + i + ')" title="Recalcular IHSS y RAP con los porcentajes del empleado" style="background:none;border:1px solid var(--bd2);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:.58rem;cursor:pointer;font-family:var(--font)">↻ IHSS y RAP</button></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:6px">' + campo(i, 'ihss', 'IHSS', l.ihss) + campo(i, 'rap', 'RAP', l.rap) + campo(i, 'isr', 'ISR', l.isr) + campo(i, 'prestamo', 'Préstamos / adelantos', l.prestamo) + campo(i, 'otrasDed', 'Otras deducciones', l.otrasDed) + '</div>'
     + '<div style="display:flex;gap:6px;margin-top:8px;justify-content:flex-end"><button type="button" onclick="docBoletaLinea(' + i + ')" style="background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:6px;padding:5px 10px;font-size:.66rem;cursor:pointer;font-family:var(--font);font-weight:700">🧾 Boleta de pago</button><button type="button" onclick="plQuitarLinea(' + i + ')" style="background:var(--red-bg);border:1px solid #3d0a0a;color:var(--red);border-radius:6px;padding:5px 10px;font-size:.66rem;cursor:pointer;font-family:var(--font);font-weight:700">✕ Quitar</button></div></details>').join('')
     : '<div style="text-align:center;color:var(--muted);font-size:.76rem;padding:14px">No hay empleados en esta planilla.</div>';
   _pl.lineas.forEach((l, i) => { const el = document.getElementById('pl-neto-' + i); if (el) el.textContent = L(calcularLineaPlanilla(l).neto); });
 }
+function plSet(i, k, v) { const el = document.getElementById('plf-' + i + '-' + k); if (el) el.value = (v === 0 || v) ? v : ''; }
+function plDedAuto(i) {
+  const l = _pl.lineas[i], e = getEmpleados().find(x => x.id === l.empId); if (!e || l.dedManual) return;
+  const d = deduccionesSegunEmpleado(e, plR2(plN(l.salario) + calcularLineaPlanilla(l).heMonto + plN(l.bonos))); l.ihss = d.ihss; l.rap = d.rap; plSet(i, 'ihss', d.ihss); plSet(i, 'rap', d.rap);
+}
 function plEdit(i, k, v) {
-  if (!_pl || !_pl.lineas[i]) return; _pl.lineas[i][k] = v;
-  const el = document.getElementById('pl-neto-' + i); if (el) { const n = calcularLineaPlanilla(_pl.lineas[i]).neto; el.textContent = L(n); el.style.color = n < 0 ? 'var(--red)' : 'var(--green)'; }
+  if (!_pl || !_pl.lineas[i]) return; const l = _pl.lineas[i]; l[k] = v;
+  if (k === 'heValor') l.heManual = true;
+  if (k === 'ihss' || k === 'rap') l.dedManual = true;
+  if (['dias', 'diasDobles', 'horas', 'valorDia', 'valorHora', 'heRecargo'].indexOf(k) > -1) { plAjustarLinea(l); plSet(i, 'salario', l.salario); plSet(i, 'heValor', l.heValor); }
+  if (['dias', 'diasDobles', 'horas', 'valorDia', 'valorHora', 'heRecargo', 'heHoras', 'heValor', 'bonos'].indexOf(k) > -1 && (l.modo || 'periodo') !== 'periodo') plDedAuto(i);
+  const el = document.getElementById('pl-neto-' + i); if (el) { const n = calcularLineaPlanilla(l).neto; el.textContent = L(n); el.style.color = n < 0 ? 'var(--red)' : 'var(--green)'; }
   plActualizarTotales();
+}
+function plModo(i, m) {
+  const l = _pl.lineas[i], e = getEmpleados().find(x => x.id === l.empId); l.modo = m;
+  if (m === 'periodo') l.salario = e ? plN(e.salario) : l.salario; else plAjustarLinea(l);
+  if (e && !l.dedManual) { const d = deduccionesSegunEmpleado(e, plN(l.salario)); l.ihss = d.ihss; l.rap = d.rap; }
+  plRenderLineas(); plActualizarTotales();
+}
+function emplTipoCambio() {
+  const t = document.getElementById('empl-tipo').value;
+  document.getElementById('empl-vdia').style.display = t === 'dia' ? '' : 'none';
+  document.getElementById('empl-vhora').style.display = (t === 'hora' || t === 'dia') ? '' : 'none';
+  document.getElementById('empl-salario').placeholder = t === 'periodo' ? 'Salario por período (L) *' : 'Salario de referencia (opcional)';
 }
 function plRecalcDed(i) {
   const l = _pl.lineas[i], e = getEmpleados().find(x => x.id === l.empId);
@@ -8028,7 +8077,10 @@ function abrirDocBoleta(pl, l) {
       if (l.identidad) y = pdfCampo(doc, y, 'Identidad:', l.identidad);
       if (l.cargo) y = pdfCampo(doc, y, 'Cargo:', l.cargo);
       y = pdfCampo(doc, y, 'Período:', per); y = pdfCampo(doc, y, 'Fecha de pago:', fp); y += 3;
-      const perc = [['Salario base', L(plN(l.salario))]];
+      const mo = l.modo || 'periodo'; let perc;
+      if (mo === 'dia') { perc = []; if (plN(l.dias) > 0) perc.push(['Días trabajados (' + fc(plN(l.dias)) + ' × ' + L(plN(l.valorDia)) + ')', L(plR2(plN(l.dias) * plN(l.valorDia)))]); if (plN(l.diasDobles) > 0) perc.push(['Días dobles (' + fc(plN(l.diasDobles)) + ' × 2 × ' + L(plN(l.valorDia)) + ')', L(plR2(2 * plN(l.diasDobles) * plN(l.valorDia)))]); if (!perc.length) perc.push(['Sueldo', L(0)]); }
+      else if (mo === 'hora') perc = [['Horas trabajadas (' + fc(plN(l.horas)) + ' h × ' + L(plN(l.valorHora)) + ')', L(plN(l.salario))]];
+      else perc = [['Salario base', L(plN(l.salario))]];
       if (c.heMonto > 0) perc.push(['Horas extra' + (plN(l.heHoras) > 0 ? ' (' + fc(plN(l.heHoras)) + ' h × ' + L(plN(l.heValor)) + ')' : ''), L(c.heMonto)]);
       if (plN(l.bonos) > 0) perc.push(['Bonificaciones / comisiones', L(plN(l.bonos))]);
       if (plN(l.otrasPerc) > 0) perc.push(['Otras percepciones', L(plN(l.otrasPerc))]);
