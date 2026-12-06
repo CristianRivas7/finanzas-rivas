@@ -853,6 +853,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
 <!-- MENÚ DESPLEGABLE (secciones) y MÁS (cierres y herramientas) -->
 <div class="drop-panel" id="menu-panel">
   <div class="drop-grupo">💵 Ventas y clientes</div>
+  <button class="tab-btn" onclick="tab('v-clientes',this)">👤 Clientes</button>
   <button class="tab-btn" onclick="tab('v-proyectos',this)">📋 Proyectos</button>
   <button class="tab-btn" onclick="tab('v-creditos',this)">💳 Créditos</button>
   <button class="tab-btn" onclick="tab('v-reportes',this);renderReportes()">📊 Reportes</button>
@@ -919,6 +920,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
   </div>
   <div class="pat-right">
+    <button class="top-btn" onclick="abrirBusquedaGlobal()" title="Buscar en todo el sistema">🔍 Buscar</button>
     <button class="top-btn" onclick="cierreDiario()" style="border-color:var(--green);color:var(--green)">📆 Cierre Día</button>
     <button class="top-btn" onclick="syncGAS()">☁ Sincronizar</button>
     <button class="top-btn" id="mas-btn" data-drop="1" onclick="toggleDrop('mas-panel', event)">⋯ Más ▾</button>
@@ -1735,6 +1737,31 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
 </div>
 
 <!-- VISTA AGENDA/NOTAS -->
+<div id="v-clientes" class="view">
+  <div style="padding:12px;max-width:900px;margin:0 auto">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+      <div style="font-size:.85rem;font-weight:800;color:var(--text)">👤 Clientes</div>
+      <button class="btn-save" onclick="nuevoClienteFicha()" style="padding:7px 14px;font-size:.73rem">➕ Cliente</button>
+    </div>
+    <div id="cli-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px"></div>
+    <input type="text" id="cli-buscar" class="pi" placeholder="Buscar por nombre, teléfono o RTN…" oninput="renderClientes()" style="margin:0 0 10px 0;width:100%">
+    <div id="cli-lista" style="display:flex;flex-direction:column;gap:7px"></div>
+  </div>
+</div>
+<div class="overlay" id="modal-ficha" onclick="if(event.target===this)cerrarFicha()">
+  <div class="modal" style="max-width:660px;width:96%;max-height:92vh;overflow:auto">
+    <div id="ficha-cont"></div>
+    <div class="modal-btns" style="margin-top:12px"><button class="mbtn-cancel" onclick="cerrarFicha()">Cerrar</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-busca" onclick="if(event.target===this)cerrarBusquedaGlobal()">
+  <div class="modal" style="max-width:560px;width:96%;max-height:88vh;overflow:auto">
+    <h3 style="margin-bottom:8px">🔍 Buscar en todo el sistema</h3>
+    <input type="text" id="bg-q" class="pi" placeholder="Cliente, proyecto, cotización, movimiento, gasto…" oninput="buscarTodo()" autocomplete="off" style="margin:0 0 8px 0;width:100%">
+    <div id="bg-res"></div>
+    <div class="modal-btns" style="margin-top:10px"><button class="mbtn-cancel" onclick="cerrarBusquedaGlobal()">Cerrar</button></div>
+  </div>
+</div>
 <div id="v-agenda" class="view">
   <div style="padding:12px;max-width:900px;margin:0 auto">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -2920,7 +2947,20 @@ function claveOrden(r) {
   return (fechaKeyDe(r) || '0000-00-00') + ' ' + hora24(r) + ' ' + seq;
 }
 function cmpFechaDesc(a, b) { const x = claveOrden(a), y = claveOrden(b); return x < y ? 1 : x > y ? -1 : 0; }
+function repararFechasRegistros() {
+  let n = 0; const hoy = hoyKey();
+  registros.forEach(r => {
+    const m = String(r.id || '').match(/^(\d{2})(\d{2})(\d{4})-\d{4}-\d+$/); if (!m) return;
+    const idKey = m[3] + '-' + m[2] + '-' + m[1]; if (isNaN(Date.parse(idKey)) || idKey > hoy) return;
+    const f = String(r.fecha || '').split('/'); if (f.length !== 3) return;
+    const normal = f[2] + '-' + f[1].padStart(2, '0') + '-' + f[0].padStart(2, '0'), inv = f[2] + '-' + f[0].padStart(2, '0') + '-' + f[1].padStart(2, '0');
+    if (fechaKeyDe(r) === idKey && (normal === idKey || inv !== idKey)) return;
+    if (normal === idKey || inv === idKey) { r.fechaKey = idKey; r.fecha = m[1] + '/' + m[2] + '/' + m[3]; n++; }   /* el ID guarda la fecha real de creación */
+  });
+  return n;
+}
 function ordenarRegistros() {
+  if (repararFechasRegistros() > 0) setTimeout(() => { try { saveAll(); } catch (e) {} }, 0);
   const k = new Map(registros.map(r => [r, claveOrden(r)]));
   registros.sort((a, b) => { const x = k.get(a), y = k.get(b); return x < y ? 1 : x > y ? -1 : 0; });
 }
@@ -3214,6 +3254,7 @@ function tab(id, btn) {
   if (id === 'v-planilla')   renderPlanilla();
   if (id === 'v-cotizaciones') renderCotizaciones();
   if (id === 'v-hoy') renderHoy();
+  if (id === 'v-clientes') renderClientes();
   if (id === 'v-agenda')     renderAgenda();
   if (id === 'v-gastos-per') renderGastosPersonales();
   try { menuMarcarActivo(); cerrarMenus(); } catch (e) {}
@@ -9194,11 +9235,11 @@ const NB_COLS = {
   gper: { get: () => gastosPersonales, set: v => { gastosPersonales = v; }, ren: () => renderGastosPersonales() },
   emp:  { get: () => getEmpleados(), set: v => localStorage.setItem('cr_empleados', JSON.stringify(v)), ren: () => renderPlanilla() },
   plan: { get: () => getPlanillas(), set: v => localStorage.setItem('cr_planillas', JSON.stringify(v)), ren: () => renderPlanilla() },
-  cli:  { get: () => { const m = { rtn: _nbLs('cr_clientes_rtn'), dir: _nbLs('cr_clientes_dir'), tel: _nbLs('cr_telefonos') }, ks = {};
-            ['rtn', 'dir', 'tel'].forEach(f => Object.keys(m[f]).forEach(k => ks[k] = 1));
-            return Object.keys(ks).map(k => ({ id: k, rtn: m.rtn[k] || '', dir: m.dir[k] || '', tel: m.tel[k] || '' })); },
-          set: v => { const m = { rtn: {}, dir: {}, tel: {} }; v.forEach(c => ['rtn', 'dir', 'tel'].forEach(f => { if (c[f]) m[f][c.id] = c[f]; }));
-            localStorage.setItem('cr_clientes_rtn', JSON.stringify(m.rtn)); localStorage.setItem('cr_clientes_dir', JSON.stringify(m.dir)); localStorage.setItem('cr_telefonos', JSON.stringify(m.tel)); },
+  cli:  { get: () => { const m = { rtn: _nbLs('cr_clientes_rtn'), dir: _nbLs('cr_clientes_dir'), tel: _nbLs('cr_telefonos'), nota: _nbLs('cr_clientes_nota') }, ks = {};
+            ['rtn', 'dir', 'tel', 'nota'].forEach(f => Object.keys(m[f]).forEach(k => ks[k] = 1));
+            return Object.keys(ks).map(k => ({ id: k, rtn: m.rtn[k] || '', dir: m.dir[k] || '', tel: m.tel[k] || '', nota: m.nota[k] || '' })); },
+          set: v => { const m = { rtn: {}, dir: {}, tel: {}, nota: {} }; v.forEach(c => ['rtn', 'dir', 'tel', 'nota'].forEach(f => { if (c[f]) m[f][c.id] = c[f]; }));
+            localStorage.setItem('cr_clientes_rtn', JSON.stringify(m.rtn)); localStorage.setItem('cr_clientes_dir', JSON.stringify(m.dir)); localStorage.setItem('cr_telefonos', JSON.stringify(m.tel)); localStorage.setItem('cr_clientes_nota', JSON.stringify(m.nota)); },
           ren: () => { try { renderCotizaciones(); } catch (e) {} } }
 };
 const NB_NAVV = () => { const o = {}; document.querySelectorAll('.nav-field').forEach(el => { o[el.id] = el.value; }); ['tc-usd', 'tc-eur', 'pocket-val'].forEach(i => { const el = document.getElementById(i); if (el) o[i] = el.value; }); return o; };
@@ -9306,6 +9347,123 @@ function aprobarCaja(t, id) {
   const m = prompt('Monto que pasará a Caja (' + (tipo === 'IN' ? 'ingreso' : 'egreso') + ') — L:', monto || ''); if (m === null) return;
   aprSet(t, id, 'aprobado'); nbCaja(tipo, cliente, desc, parseFloat(m) || '');
 }
+
+/* ═══════════════════════════════════════════════════════
+   FICHA COMPLETA POR CLIENTE
+   ═══════════════════════════════════════════════════════ */
+function getClienteNota(n) { return _lsMap('cr_clientes_nota')[(n || '').trim().toLowerCase()] || ''; }
+function setClienteNota(n, t) { const m = _lsMap('cr_clientes_nota'), k = (n || '').trim().toLowerCase(); if (!k) return; if (t) m[k] = t; else delete m[k]; try { localStorage.setItem('cr_clientes_nota', JSON.stringify(m)); } catch (e) {} }
+const _fEnc = s => "'" + encodeURIComponent(s).replace(/'/g, '%27') + "'";
+function fichaDatos(n) {
+  const ok = x => x && x.aprob !== 'rechazado';
+  const proys = proyectosDeCliente(n).filter(ok).map(p => ({ p, r: resumenProyecto(p) }));
+  const cots = getCotizaciones().filter(q => !q.del && _mismoNombre(q.cliente, n)).map(q => ({ q, c: calcularCotizacion(q).c.total, e: cotEstadoVisible(q) }));
+  const creds = creditosDeCliente(n).filter(ok);
+  const movs = registros.filter(r => r.tipoContacto !== 'proveedor' && _mismoNombre(r.cliente, n));
+  const sum = (a, f) => a.reduce((x, y) => x + (parseFloat(f(y)) || 0), 0);
+  const proyMonto = sum(proys, x => x.r.monto), proyPagado = sum(proys, x => x.r.pagado), proySaldo = sum(proys, x => x.r.saldo);
+  const credSaldo = sum(creds, c => c.saldo);
+  const ingresos = sum(movs.filter(r => r.tipo === 'IN'), r => r.bruto || r.neto);
+  const cotPend = sum(cots.filter(x => x.e === 'Borrador' || x.e === 'Enviada'), x => x.c);
+  const facs = []; const vistos = {};
+  movs.forEach(r => { const no = getFacturaNo(r.id); if (no && !vistos[no]) { vistos[no] = 1; facs.push({ no, fecha: r.fecha || '', desc: r.desc || '', total: r.bruto || r.neto || 0 }); } });
+  cots.forEach(x => { const no = getFacturaNo(x.q.id); if (no && !vistos[no]) { vistos[no] = 1; facs.push({ no, fecha: x.q.facturaFecha || x.q.fecha || '', desc: x.q.asunto || '', total: x.c }); } });
+  return { d: datosCliente(n), nota: getClienteNota(n), proys, cots, creds, movs, facs, proyMonto, proyPagado, proySaldo, credSaldo, saldo: proySaldo + credSaldo, ingresos, cotPend };
+}
+function renderClientes() {
+  const lista = document.getElementById('cli-lista'); if (!lista) return;
+  const q = (document.getElementById('cli-buscar').value || '').trim().toLowerCase();
+  let filas = listarClientes().map(n => { const f = fichaDatos(n); return { n, f }; });
+  const totalSaldo = filas.reduce((a, x) => a + x.f.saldo, 0), conSaldo = filas.filter(x => x.f.saldo > 0).length;
+  if (q) filas = filas.filter(x => (x.n + ' ' + x.f.d.tel + ' ' + x.f.d.rtn).toLowerCase().indexOf(q) > -1);
+  filas.sort((a, b) => (b.f.saldo - a.f.saldo) || a.n.localeCompare(b.n, 'es'));
+  const card = (t, v, c) => '<div style="background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:9px 11px;text-align:center"><div style="font-size:.56rem;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:3px">' + t + '</div><div style="font-family:var(--mono);font-size:.92rem;font-weight:700;color:' + c + '">' + v + '</div></div>';
+  document.getElementById('cli-resumen').innerHTML = card('Clientes', String(listarClientes().length), 'var(--blue)') + card('Por cobrar (total)', L(totalSaldo), 'var(--amber)') + card('Con saldo pendiente', String(conSaldo), 'var(--red)');
+  lista.innerHTML = filas.length ? filas.slice(0, 250).map(x => '<div onclick="abrirFichaEnc(' + _fEnc(x.n) + ')" style="background:var(--s2);border:1px solid var(--bd2);border-radius:9px;padding:10px 13px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><div style="font-weight:800;font-size:.82rem;color:var(--text)">' + escH(x.n) + '</div><div style="font-size:.64rem;color:var(--muted)">' + escH([x.f.d.tel, x.f.proys.length + ' proyecto(s)', x.f.cots.length + ' cotización(es)'].filter(Boolean).join(' · ')) + '</div></div><div style="text-align:right;font-family:var(--mono);font-weight:800;font-size:.85rem;color:' + (x.f.saldo > 0 ? 'var(--amber)' : 'var(--green)') + '">' + (x.f.saldo > 0 ? L(x.f.saldo) : '✓ Al día') + '</div></div>').join('') : '<div style="text-align:center;color:var(--muted);font-size:.78rem;padding:26px">No hay clientes que coincidan.</div>';
+}
+let _ficha = '', _fichaEdit = false;
+function abrirFichaEnc(e) { abrirFicha(decodeURIComponent(e)); }
+function abrirFicha(n, editar) { _ficha = n; _fichaEdit = !!editar; renderFicha(); document.getElementById('modal-ficha').classList.add('open'); }
+function cerrarFicha() { document.getElementById('modal-ficha').classList.remove('open'); try { renderClientes(); } catch (e) {} }
+function nuevoClienteFicha() { const n = (prompt('Nombre del cliente nuevo:') || '').trim(); if (!n) return; registrarNombreCliente(n); refrescarListaClientes(); renderClientes(); abrirFicha(n, true); }
+function renderFicha() {
+  const n = _ficha, f = fichaDatos(n), d = f.d;
+  const kp = (t, v, c) => '<div style="background:var(--s3);border:1px solid var(--bd);border-radius:8px;padding:8px 6px;text-align:center"><div style="font-size:.54rem;color:var(--muted);font-weight:700;text-transform:uppercase">' + t + '</div><div style="font-family:var(--mono);font-size:.82rem;font-weight:800;color:' + c + '">' + v + '</div></div>';
+  const sec = (t, cant, cuerpo) => '<div style="margin-top:12px"><div style="font-size:.66rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:5px">' + t + ' (' + cant + ')</div><div style="display:flex;flex-direction:column;gap:5px">' + (cuerpo || '<div style="font-size:.7rem;color:var(--dim)">Sin registros.</div>') + '</div></div>';
+  const fila = (a, b, c) => '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:7px;padding:7px 10px;display:flex;justify-content:space-between;gap:8px;font-size:.72rem"><div style="min-width:0;color:var(--text)">' + a + '</div><div style="text-align:right;white-space:nowrap;font-family:var(--mono);color:' + (c || 'var(--text2)') + '">' + b + '</div></div>';
+  const badge = o => o.aprob === 'aprobado' ? ' <span style="color:#4ade80;font-size:.6rem">✅</span>' : o.aprob === 'rechazado' ? ' <span style="color:var(--red);font-size:.6rem">✕</span>' : '';
+  const proyH = f.proys.map(x => fila('<b>' + escH(x.p.nombre) + '</b>' + badge(x.p) + '<div style="font-size:.62rem;color:var(--muted)">Monto ' + L(x.r.monto) + ' · Pagado ' + L(x.r.pagado) + '</div>', x.r.saldo > 0 ? 'Saldo ' + L(x.r.saldo) : '✓ Pagado', x.r.saldo > 0 ? 'var(--amber)' : 'var(--green)')).join('');
+  const cotH = f.cots.map(x => fila('<b>' + escH(x.q.no || '(sin número)') + '</b> · ' + escH(x.q.asunto) + '<div style="font-size:.62rem;color:var(--muted)">' + escH(x.e) + ' · ' + fechaIsoHN(x.q.fecha) + '</div>', L(x.c))).join('');
+  const crH = f.creds.map(c => fila('<b>' + escH(c.nombre || n) + '</b>' + badge(c) + '<div style="font-size:.62rem;color:var(--muted)">' + escH(c.estado || '') + ' · abonado ' + L(c.abonado) + '</div>', c.saldo > 0 ? 'Saldo ' + L(c.saldo) : '✓', c.saldo > 0 ? 'var(--amber)' : 'var(--green)')).join('');
+  const faH = f.facs.map(x => fila('<b>' + escH(x.no) + '</b> · ' + escH(x.desc), L(x.total))).join('');
+  const moH = f.movs.slice(0, 15).map(r => fila(escH(r.desc || '') + '<div style="font-size:.62rem;color:var(--muted)">' + escH(r.fecha || '') + (r.proyectoId ? ' · proyecto' : '') + '</div>', (r.tipo === 'IN' ? '+' : '−') + L(r.bruto || r.neto), r.tipo === 'IN' ? 'var(--green)' : 'var(--red)')).join('');
+  const inp = (id, v, ph) => '<input type="text" id="fi-' + id + '" class="pi" value="' + escH(v) + '" placeholder="' + ph + '" style="margin:0">';
+  const edit = _fichaEdit ? '<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">' + inp('tel', d.tel, 'WhatsApp / teléfono') + inp('rtn', d.rtn, 'RTN') + inp('dir', d.dir, 'Dirección') + '<textarea id="fi-nota" class="pi" rows="3" placeholder="Notas del cliente (preferencias, acuerdos, garantías…)" style="margin:0">' + escH(f.nota) + '</textarea><button class="mbtn-ok" onclick="guardarFicha()">💾 Guardar datos</button></div>'
+    : '<div style="font-size:.72rem;color:var(--text2);line-height:1.6;margin-top:8px">' + [d.tel ? '📱 ' + escH(d.tel) : '', d.rtn ? 'RTN ' + escH(d.rtn) : '', d.dir ? '📍 ' + escH(d.dir) : ''].filter(Boolean).join(' · ') + (f.nota ? '<div style="margin-top:6px;font-style:italic;color:var(--muted)">📝 ' + escH(f.nota) + '</div>' : '') + (!d.tel && !d.rtn && !d.dir && !f.nota ? '<span style="color:var(--dim)">Sin datos guardados. Use ✏️ Editar datos.</span>' : '') + '</div>';
+  const b = (t, fn, sty) => '<button onclick="' + fn + '" style="' + sty + ';border-radius:6px;padding:6px 10px;font-size:.68rem;cursor:pointer;font-family:var(--font);font-weight:700">' + t + '</button>';
+  document.getElementById('ficha-cont').innerHTML = '<h3 style="margin-bottom:2px">👤 ' + escH(n) + '</h3>' + edit
+    + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:10px">' + b('📲 WhatsApp', 'fichaWA()', 'background:#25d366;border:1px solid #25d366;color:#04140a') + b('📄 Estado de cuenta', 'docCliente(_ficha)', 'background:#0d2a1c;border:1px solid #14532d;color:#4ade80') + b('📝 Nueva cotización', 'fichaCot()', 'background:var(--blue-bg);border:1px solid var(--bd2);color:var(--blue)') + b(_fichaEdit ? '✕ Cancelar edición' : '✏️ Editar datos', '_fichaEdit=!_fichaEdit;renderFicha()', 'background:var(--s3);border:1px solid var(--bd2);color:var(--text2)') + '</div>'
+    + '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:6px;margin-top:12px">' + kp('Saldo pendiente', L(f.saldo), f.saldo > 0 ? 'var(--amber)' : 'var(--green)') + kp('Proyectos', L(f.proyMonto), 'var(--text)') + kp('Pagado', L(f.proyPagado), 'var(--green)') + kp('Crédito por cobrar', L(f.credSaldo), 'var(--amber)') + kp('Cotiz. pendientes', L(f.cotPend), 'var(--blue)') + kp('Ingresos en Cajas', L(f.ingresos), 'var(--text2)') + '</div>'
+    + sec('📋 Proyectos', f.proys.length, proyH) + sec('📝 Cotizaciones', f.cots.length, cotH) + sec('💳 Créditos', f.creds.length, crH) + sec('🧾 Facturas', f.facs.length, faH) + sec('💵 Últimos movimientos', f.movs.length, moH);
+}
+function guardarFicha() {
+  const g = i => (document.getElementById('fi-' + i).value || '').trim(), n = _ficha;
+  setClienteRTN(n, g('rtn')); setClienteDir(n, g('dir')); if (g('tel')) setTelefono(n, g('tel')); setClienteNota(n, g('nota'));
+  registrarNombreCliente(n); refrescarListaClientes(); _fichaEdit = false; renderFicha(); nbSoon(); toast('Cliente guardado ✓');
+}
+function fichaWA() {
+  const n = _ficha, f = fichaDatos(n), E = getEmpresa(); let tel = f.d.tel;
+  if (!tel) { tel = prompt('WhatsApp de ' + n + ' (ej. 9999-9999):') || ''; if (!tel.trim()) return; setTelefono(n, tel.trim()); }
+  let d = String(tel).replace(/\D/g, ''); if (d.length === 8) d = '504' + d;
+  const msg = 'Hola ' + n + ', le saluda ' + E.nombre + '.' + (f.saldo > 0 ? ' Le recuerdo su saldo pendiente de ' + L(f.saldo) + '. Quedo atento, gracias.' : '');
+  window.open('https://wa.me/' + d + '?text=' + encodeURIComponent(msg), '_blank');
+}
+function fichaCot() { const n = _ficha; cerrarFicha(); hoyIr('v-cotizaciones'); _cot = cotNueva(); _cot.cliente = n; _cot.tel = getTelefono(n); _cot.rtn = getClienteRTN(n); cotAbrirEditor(true); }
+
+/* ═══════════════════════════════════════════════════════
+   BÚSQUEDA: global (🔍) + buscador en cada sección
+   ═══════════════════════════════════════════════════════ */
+let _bgAcc = [];
+function abrirBusquedaGlobal() { document.getElementById('modal-busca').classList.add('open'); const i = document.getElementById('bg-q'); i.value = ''; buscarTodo(); setTimeout(() => i.focus(), 60); }
+function cerrarBusquedaGlobal() { document.getElementById('modal-busca').classList.remove('open'); }
+function bgIr(i) { const f = _bgAcc[i]; cerrarBusquedaGlobal(); if (f) f(); }
+function bgVista(vista, key, q) {
+  hoyIr(vista); insertarBuscadores();
+  const i = document.getElementById('flt-' + key); if (i) { i.value = q; aplicarFiltro(key); }
+}
+function buscarTodo() {
+  const q = (document.getElementById('bg-q').value || '').trim().toLowerCase(), cont = document.getElementById('bg-res'); _bgAcc = [];
+  if (q.length < 2) { cont.innerHTML = '<div style="font-size:.72rem;color:var(--dim);padding:8px 2px">Escriba al menos 2 letras. Busca en clientes, proyectos, cotizaciones, créditos, movimientos, gastos personales y empleados.</div>'; return; }
+  const hay = o => nbDoc(o).toLowerCase().indexOf(q) > -1, grupos = [];
+  const add = (tit, arr, fRow, fGo, max) => {
+    if (!arr.length) return;
+    grupos.push('<div style="font-size:.64rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin:10px 0 4px">' + tit + ' (' + arr.length + ')</div>' + arr.slice(0, max || 6).map(o => { _bgAcc.push(() => fGo(o)); return '<div onclick="bgIr(' + (_bgAcc.length - 1) + ')" style="background:var(--s2);border:1px solid var(--bd2);border-radius:7px;padding:7px 10px;margin-bottom:4px;font-size:.72rem;color:var(--text);cursor:pointer">' + fRow(o) + '</div>'; }).join('') + (arr.length > (max || 6) ? '<div style="font-size:.62rem;color:var(--dim)">…y ' + (arr.length - (max || 6)) + ' más</div>' : ''));
+  };
+  add('👤 Clientes', listarClientes().filter(n => { const d = datosCliente(n); return (n + ' ' + d.tel + ' ' + d.rtn).toLowerCase().indexOf(q) > -1; }), n => '<b>' + escH(n) + '</b>', n => abrirFicha(n));
+  add('📋 Proyectos', proyectos.filter(hay), p => '<b>' + escH(p.nombre) + '</b> · ' + escH(p.cliente || ''), () => bgVista('v-proyectos', 'proyectos-lista', q));
+  add('📝 Cotizaciones', getCotizaciones().filter(x => !x.del && hay(x)), x => '<b>' + escH(x.no || '') + '</b> · ' + escH(x.cliente || '') + ' · ' + escH(x.asunto || ''), x => { hoyIr('v-cotizaciones'); abrirCotizacion(x.id); });
+  add('💳 Créditos', creditos.filter(hay), c => '<b>' + escH(c.nombre || '') + '</b> · saldo ' + L(c.saldo), () => bgVista('v-creditos', 'cred-lista', q));
+  add('💵 Movimientos', registros.filter(hay), r => escH(r.fecha || '') + ' · ' + escH(r.desc || '') + ' · <span style="color:' + (r.tipo === 'IN' ? 'var(--green)' : 'var(--red)') + '">' + (r.tipo === 'IN' ? '+' : '−') + L(r.bruto || r.neto) + '</span>', () => { hoyIr('view-history'); const f = document.getElementById('f-buscar'); if (f) { f.value = q; renderHistorial(); } }, 10);
+  add('🏠 Gastos personales', gastosPersonales.filter(hay), g => escH(g.desc || '') + ' · ' + L(g.monto), () => bgVista('v-gastos-per', 'gp-lista', q));
+  add('👥 Empleados', getEmpleados().filter(hay), e => '<b>' + escH(e.nombre || '') + '</b>', () => bgVista('v-planilla', 'pl-empleados', q));
+  cont.innerHTML = grupos.join('') || '<div style="font-size:.74rem;color:var(--muted);padding:12px 2px">Sin resultados para “' + escH(q) + '”.</div>';
+}
+const FLT = { 'proyectos-lista': ['proyectos-lista'], 'cred-lista': ['cred-lista'], 'cot-lista': ['cot-lista'], 'gp-lista': ['gp-lista'], 'agenda-lista': ['agenda-lista'], 'pl-empleados': ['pl-empleados', 'pl-historial'] };
+function aplicarFiltro(key) {
+  const i = document.getElementById('flt-' + key); if (!i) return; const q = i.value.trim().toLowerCase();
+  (FLT[key] || []).forEach(id => { const c = document.getElementById(id); if (c) [...c.children].forEach(el => { el.style.display = (!q || el.textContent.toLowerCase().indexOf(q) > -1) ? '' : 'none'; }); });
+}
+function insertarBuscadores() {
+  Object.keys(FLT).forEach(key => {
+    const c = document.getElementById(key); if (!c || document.getElementById('flt-' + key)) return;
+    const i = document.createElement('input'); i.type = 'text'; i.id = 'flt-' + key; i.className = 'pi'; i.placeholder = '🔍 Buscar en esta sección…'; i.autocomplete = 'off';
+    i.style.cssText = 'margin:0 0 8px 0;width:100%'; i.addEventListener('input', () => aplicarFiltro(key));
+    c.parentNode.insertBefore(i, c);
+    FLT[key].forEach(id => { const e = document.getElementById(id); if (e) new MutationObserver(() => aplicarFiltro(key)).observe(e, { childList: true }); });
+  });
+}
+setTimeout(insertarBuscadores, 0);
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirBusquedaGlobal(); } });
 </script>
 </body>
 </html>
