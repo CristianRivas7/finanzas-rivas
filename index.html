@@ -1792,6 +1792,12 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     <div class="modal-btns"><button class="mbtn-cancel" onclick="cerrarResumenMensual()">Cancelar</button><button class="mbtn-ok" onclick="generarResumenMensual()">Generar</button></div>
   </div>
 </div>
+<div class="overlay" id="modal-cierre-proy" onclick="if(event.target===this)cerrarCierreProy()">
+  <div class="modal" style="max-width:460px;width:96%;max-height:90vh;overflow:auto">
+    <h3 style="margin-bottom:8px">🏁 Cerrar proyecto</h3><div id="cierre-cont"></div>
+    <div class="modal-btns" style="margin-top:12px"><button class="mbtn-cancel" onclick="cerrarCierreProy()">Cancelar</button><button class="mbtn-ok" onclick="confirmarCierreProy()">Cerrar proyecto</button></div>
+  </div>
+</div>
 <div id="v-agenda" class="view">
   <div style="padding:12px;max-width:900px;margin:0 auto">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
@@ -3739,7 +3745,7 @@ function calcProyModal() {
   const abono  = parseFloat(document.getElementById('proy-abono').value)  || 0;
   const costo  = parseFloat(document.getElementById('proy-costo').value)  || 0;
   const gan    = monto - costo;
-  document.getElementById('proy-ganancia').value = gan > 0 ? gan.toFixed(2) : '0.00';
+  document.getElementById('proy-ganancia').value = gan.toFixed(2); document.getElementById('proy-ganancia').style.color = gan < 0 ? 'var(--red)' : '';
   const saldo  = monto - abono;
   const prev   = document.getElementById('proy-saldo-preview');
   if (monto > 0) {
@@ -3817,7 +3823,7 @@ function guardarProyecto() {
     monto,
     abono,
     costo,
-    ganancia:    Math.max(0, monto - costo),
+    ganancia:    monto - costo,
     saldo:       Math.max(0, monto - abono),
     fechaCreado: editId ? undefined : fechaHN(new Date())
   };
@@ -3950,7 +3956,7 @@ function renderProyectos() {
           <button onclick="docProyecto('${p.id}')" style="background:#0d2a1c;border:1px solid #14532d;color:#4ade80;border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">🧾 PDF</button>
           <button onclick="editarProyecto('${p.id}')" style="background:var(--blue-bg);border:1px solid var(--bd2);
             color:var(--blue);border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">✏️ Editar</button>
-          ${aprBot('proy',p.id)}<button onclick="eliminarProyecto('${p.id}')" style="background:var(--red-bg);border:1px solid #3d0a0a;
+          ${aprBot('proy',p.id)}${(p.estado !== 'finiquitado' && p.estado !== 'cancelado') ? '<button onclick="abrirCierreProy(\'' + p.id + '\')" title="Cerrar el proyecto: ajusta el saldo y finiquita" style="background:var(--amb-bg);border:1px solid var(--amber);color:var(--amber);border-radius:5px;padding:4px 9px;font-size:.63rem;cursor:pointer;font-family:var(--font);font-weight:700">🏁 Cerrar proyecto</button>' : ''}<button onclick="eliminarProyecto('${p.id}')" style="background:var(--red-bg);border:1px solid #3d0a0a;
             color:var(--red);border-radius:5px;padding:4px 9px;font-size:.65rem;cursor:pointer;font-family:var(--font);font-weight:700">🗑️</button>
         </div>
       </div>
@@ -3974,7 +3980,7 @@ function renderProyectos() {
           </div>
           <div style="background:var(--grn-bg);border:1px solid #0a3a1a;border-radius:6px;padding:7px;text-align:center">
             <div style="font-size:.54rem;color:var(--muted);font-weight:700;text-transform:uppercase;margin-bottom:2px">Ganancia Est.</div>
-            <div style="font-family:var(--mono);color:var(--green);font-size:.83rem;font-weight:600">L ${fmt(pGan)}</div>
+            <div style="font-family:var(--mono);color:${pGan < 0 ? 'var(--red)' : 'var(--green)'};font-size:.83rem;font-weight:600">L ${fmt(pGan)}</div>
           </div>
         </div>
       </div>` : ''}
@@ -8318,7 +8324,7 @@ async function cotNumero(q) {
 function cotActualizarProyecto(q) {
   if (!q.proyectoId) return; const p = proyectos.find(x => x.id === q.proyectoId); if (!p) return;
   const r = calcularCotizacion(q);
-  p.monto = r.c.total; p.costo = r.costo; p.ganancia = Math.max(0, p.monto - p.costo); p.saldo = Math.max(0, p.monto - (p.abono || 0)); p.nombre = q.asunto; p.cliente = q.cliente;
+  p.monto = r.c.total; p.costo = r.costo; p.ganancia = p.monto - p.costo; p.saldo = Math.max(0, p.monto - (p.abono || 0)); p.nombre = q.asunto; p.cliente = q.cliente;
   saveAll(); try { enviarProyectoAGAS(p, 'guardar'); renderProyectos(); poblarSelectorProyectos(); } catch (e) {}
 }
 function cotGuardarLocal(q) {
@@ -9635,6 +9641,35 @@ function generarResumenMensual() {
     } });
 }
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ═══ CERRAR PROYECTO: ajusta el saldo, finiquita y (opcional) carga el egreso del excedente ═══ */
+let _cierreId = '';
+function cerrarCierreProy() { document.getElementById('modal-cierre-proy').classList.remove('open'); }
+function abrirCierreProy(id) {
+  const p = proyectos.find(x => String(x.id) === String(id)); if (!p) return; _cierreId = p.id;
+  const r = resumenProyecto(p), costo = parseFloat(p.costo) || 0, resultado = r.pagado - costo, exceso = Math.max(0, costo - r.pagado);
+  const fila = (t, v, c) => '<div style="display:flex;justify-content:space-between;font-size:.76rem;padding:3px 0"><span style="color:var(--muted)">' + t + '</span><span style="font-family:var(--mono);font-weight:700;color:' + (c || 'var(--text)') + '">' + v + '</span></div>';
+  const chk = (i, txt, on, dis) => '<label style="display:flex;gap:7px;align-items:flex-start;font-size:.72rem;color:var(--text2);margin-top:9px;cursor:pointer;line-height:1.4"><input type="checkbox" id="' + i + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + ' style="margin-top:2px"><span>' + txt + '</span></label>';
+  document.getElementById('cierre-cont').innerHTML = '<div style="font-weight:800;font-size:.82rem;margin-bottom:6px;color:var(--text)">' + escH(p.nombre) + (p.cliente ? ' · ' + escH(p.cliente) : '') + '</div>'
+    + fila('Monto acordado', L(r.monto)) + fila('Cobrado (abonos y pagos)', L(r.pagado), 'var(--green)') + fila('Saldo sin cobrar', L(r.saldo), r.saldo > 0 ? 'var(--amber)' : 'var(--green)') + fila('Costo / gasto del proyecto', L(costo), 'var(--red)')
+    + '<div style="border-top:1px solid var(--bd);margin:6px 0"></div>' + fila('Resultado real (cobrado − costo)', L(resultado), resultado < 0 ? 'var(--red)' : 'var(--green)')
+    + chk('cp-ajustar', 'Ajustar el <b>monto a lo cobrado</b> (' + L(r.pagado) + '): el saldo de ' + L(r.saldo) + ' deja de figurar como pendiente. Úselo cuando ese saldo era su propia aportación o no se va a cobrar.', r.saldo > 0, r.saldo <= 0)
+    + chk('cp-final', 'Marcar el proyecto como <b>Finiquitado</b>', true)
+    + chk('cp-egreso', 'Cargar en Cajas el egreso del excedente (<b>' + L(exceso) + '</b>) para que usted lo confirme. Márquelo solo si esos gastos todavía no están registrados en Cajas.', false, exceso <= 0);
+  document.getElementById('modal-cierre-proy').classList.add('open');
+}
+function confirmarCierreProy() {
+  const p = proyectos.find(x => String(x.id) === String(_cierreId)); if (!p) return;
+  const r = resumenProyecto(p), costo = parseFloat(p.costo) || 0, on = i => { const e = document.getElementById(i); return !!(e && e.checked && !e.disabled); };
+  const aj = on('cp-ajustar'), fin = on('cp-final'), eg = on('cp-egreso'), exceso = Math.max(0, costo - r.pagado);
+  if (aj) { p.ajusteMonto = { de: p.monto, a: r.pagado, fecha: hoyKey() }; p.monto = r.pagado; }
+  p.saldo = Math.max(0, (p.monto || 0) - r.pagado); p.ganancia = (p.monto || 0) - costo;
+  if (fin) { p.estado = 'finiquitado'; if (!p.fechaFin) p.fechaFin = hoyKey(); }
+  saveAll(); try { enviarProyectoAGAS(p, 'guardar'); } catch (e) {}
+  cerrarCierreProy(); try { renderProyectos(); } catch (e) {}
+  if (eg && exceso > 0) { nbCaja('OUT', '', 'Aportación propia — ' + p.nombre, exceso.toFixed(2)); try { poblarSelectorProyectos(); } catch (e) {} const s = document.getElementById('reg-proyecto-id'); if (s) s.value = p.id; }
+  else toast('🏁 Proyecto cerrado' + (aj ? ' · saldo ajustado' : ''));
+}
 </script>
 </body>
 </html>
