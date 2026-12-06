@@ -3,6 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#080c10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sistema RTS">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>MultiServicios Rivas Tech Solutions</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -165,6 +171,12 @@ nav {
   height: 100%;
   box-sizing: border-box;
 }
+/* Cajas más ancha que Negocio; la sección Personal se puede ocultar (🔧 Más → Mostrar/ocultar Personal) */
+@media (min-width: 769px) {
+  .cajas-wrap { grid-template-columns: minmax(460px, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); }
+  body.sin-personal .cajas-wrap { grid-template-columns: minmax(500px, 1.7fr) minmax(0, 1fr); }
+}
+body.sin-personal .solo-personal, body.sin-personal #col-personal, body.sin-personal #pat-personal { display: none !important; }
 #view-main { display: none; flex-direction: column; }
 #view-main.active { display: flex; }
 
@@ -872,13 +884,16 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
   <button class="drop-item" onclick="cerrarMenus();cierreMensual()" style="color:var(--amber)">📅 Cierre Mes</button>
   <div class="drop-grupo">Datos</div>
   <button class="drop-item" onclick="cerrarMenus();exportCSV()">⬇ Exportar CSV</button>
+  <button class="drop-item" onclick="cerrarMenus();abrirResumenMensual()">📑 Resumen mensual (contador)</button>
+  <button class="drop-item" onclick="cerrarMenus();abrirCobranza()">📣 Cobranza (a quién cobrar)</button>
+  <button class="drop-item" onclick="cerrarMenus();alternarPersonal()">👁 Mostrar / ocultar “Personal”</button>
   <button class="drop-item" onclick="cerrarMenus();abrirSeguridad()" style="color:var(--amber)">🔒 Seguridad y respaldo</button>
 </div>
 
 
 <!-- TOGGLE PATRIMONIO (solo móvil) -->
 <button class="pat-toggle" id="pat-toggle-btn" onclick="togglePatBar()">
-  <span>📊 MULTISERVICIOS RIVAS TECH · LPS <span id="nb-pe-lps-tog">450.00</span> &nbsp;|&nbsp; CRISTIAN · L<span id="nb-pp-lps-tog">0.00</span></span>
+  <span>📊 MULTISERVICIOS RIVAS TECH · LPS <span id="nb-pe-lps-tog">450.00</span> <span class="solo-personal">&nbsp;|&nbsp; CRISTIAN · L<span id="nb-pp-lps-tog">0.00</span></span></span>
   <span class="pat-toggle-arrow" style="margin-left:auto">▼</span>
 </button>
 
@@ -891,7 +906,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
       <div class="pat-chip"><span class="pat-clabel">USD</span><span class="pat-cval c-usd" id="pe-usd">0.00</span></div>
     </div>
   </div>
-  <div class="pat-group">
+  <div class="pat-group" id="pat-personal">
     <span class="pat-gtitle">CRISTIAN · Personal</span>
     <div class="pat-row">
       <div class="pat-chip"><span class="pat-clabel">Lps</span><span class="pat-cval c-lps" id="pp-lps">0.00</span></div>
@@ -922,6 +937,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
   <div class="pat-right">
     <button class="top-btn" onclick="abrirBusquedaGlobal()" title="Buscar en todo el sistema">🔍 Buscar</button>
     <button class="top-btn" onclick="cierreDiario()" style="border-color:var(--green);color:var(--green)">📆 Cierre Día</button>
+    <span id="nb-estado" class="top-btn" onclick="nbSync(false)" title="Estado de la sincronización entre dispositivos (toque para sincronizar ahora)" style="cursor:pointer;border-style:dashed">☁ …</span>
     <button class="top-btn" onclick="syncGAS()">☁ Sincronizar</button>
     <button class="top-btn" id="mas-btn" data-drop="1" onclick="toggleDrop('mas-panel', event)">⋯ Más ▾</button>
     <div style="position:relative;display:inline-block" id="adv-wrap">
@@ -1741,7 +1757,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
   <div style="padding:12px;max-width:900px;margin:0 auto">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:8px">
       <div style="font-size:.85rem;font-weight:800;color:var(--text)">👤 Clientes</div>
-      <button class="btn-save" onclick="nuevoClienteFicha()" style="padding:7px 14px;font-size:.73rem">➕ Cliente</button>
+      <div style="display:flex;gap:6px"><button class="btn-save" onclick="abrirCobranza()" style="padding:7px 14px;font-size:.73rem;background:var(--amb-bg);color:var(--amber);border:1px solid var(--amber)">📣 Cobranza</button><button class="btn-save" onclick="nuevoClienteFicha()" style="padding:7px 14px;font-size:.73rem">➕ Cliente</button></div>
     </div>
     <div id="cli-resumen" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px"></div>
     <input type="text" id="cli-buscar" class="pi" placeholder="Buscar por nombre, teléfono o RTN…" oninput="renderClientes()" style="margin:0 0 10px 0;width:100%">
@@ -1760,6 +1776,20 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     <input type="text" id="bg-q" class="pi" placeholder="Cliente, proyecto, cotización, movimiento, gasto…" oninput="buscarTodo()" autocomplete="off" style="margin:0 0 8px 0;width:100%">
     <div id="bg-res"></div>
     <div class="modal-btns" style="margin-top:10px"><button class="mbtn-cancel" onclick="cerrarBusquedaGlobal()">Cerrar</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-cobranza" onclick="if(event.target===this)cerrarCobranza()">
+  <div class="modal" style="max-width:560px;width:96%;max-height:90vh;overflow:auto">
+    <h3 style="margin-bottom:8px">📣 Cobranza</h3><div id="cob-cont"></div>
+    <div class="modal-btns" style="margin-top:10px"><button class="mbtn-cancel" onclick="cerrarCobranza()">Cerrar</button></div>
+  </div>
+</div>
+<div class="overlay" id="modal-resumen" onclick="if(event.target===this)cerrarResumenMensual()">
+  <div class="modal" style="max-width:380px;width:96%">
+    <h3 style="margin-bottom:8px">📑 Resumen mensual</h3>
+    <div style="font-size:.7rem;color:var(--muted);margin-bottom:8px">Ingresos, costos, gastos por categoría, planillas pagadas y facturas del mes, en PDF para su contador.</div>
+    <input type="month" id="rm-mes" class="pi" style="margin:0 0 10px 0;width:100%">
+    <div class="modal-btns"><button class="mbtn-cancel" onclick="cerrarResumenMensual()">Cancelar</button><button class="mbtn-ok" onclick="generarResumenMensual()">Generar</button></div>
   </div>
 </div>
 <div id="v-agenda" class="view">
@@ -9347,12 +9377,12 @@ async function nbSync(silencioso) {
     });
     const ts = Object.keys(cambios);
     ts.forEach(t => NB_COLS[t].set(nuevos[t]));
-    nbSt.init = true; nbSt.v18 = true; if (res.max) nbSt.since = Math.max(nbSt.since || 0, res.max); nbGuardarSt();
+    nbSt.init = true; nbSt.v18 = true; if (res.max) nbSt.since = Math.max(nbSt.since || 0, res.max); nbSt.ultimo = Date.now(); nbSt.err = ''; nbGuardarSt();
     if (ts.length) { _saveAllOrig(); ts.forEach(t => { try { NB_COLS[t].ren(); } catch (e) {} }); try { poblarSelectorProyectos(); } catch (e) {}
       if (!silencioso) toast('☁️ Datos actualizados desde otro dispositivo'); }
     else if (!silencioso) toast('☁️ Nube v17 al día · ' + res.docs.length + ' datos nuevos de Google · pendientes de subir: ' + Object.keys(nbSt.p).length);
-  } catch (e) { if (!silencioso) toast('No se pudo sincronizar: ' + e.message, 'err'); console.warn('nube:', e); }
-  finally { _nbBusy = false; }
+  } catch (e) { nbSt.err = (e && e.message) || 'error'; if (!silencioso) toast('No se pudo sincronizar: ' + e.message, 'err'); console.warn('nube:', e); }
+  finally { _nbBusy = false; nbPintar(); }
 }
 const _saveAllOrig = saveAll;
 saveAll = function () { _saveAllOrig.apply(this, arguments); nbSoon(); };
@@ -9516,6 +9546,95 @@ function insertarBuscadores() {
 }
 setTimeout(insertarBuscadores, 0);
 document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); abrirBusquedaGlobal(); } });
+
+/* ═══ Mostrar / ocultar la sección Personal (solo visual; los datos no se tocan) ═══ */
+function aplicarPersonal() { document.body.classList.toggle('sin-personal', localStorage.getItem('cr_ver_personal') !== '1'); }
+function alternarPersonal() { const ver = localStorage.getItem('cr_ver_personal') === '1'; localStorage.setItem('cr_ver_personal', ver ? '0' : '1'); aplicarPersonal(); toast(ver ? 'Sección Personal oculta' : 'Sección Personal visible'); }
+aplicarPersonal();
+
+/* ═══════════════════════════════════════════════════════
+   INDICADOR DE NUBE · ALERTAS DE INVENTARIO · COBRANZA · RESUMEN MENSUAL · APP
+   ═══════════════════════════════════════════════════════ */
+function nbPintar() {
+  const el = document.getElementById('nb-estado'); if (!el) return;
+  const pend = Object.keys(nbSt.p || {}).length; let t, c = 'var(--green)';
+  if (!navigator.onLine) { t = '⚠ Sin conexión' + (pend ? ' · ' + pend + ' por subir' : ''); c = 'var(--amber)'; }
+  else if (nbSt.err) { t = '⚠ Sin sincronizar'; c = 'var(--red)'; }
+  else if (!nbSt.ultimo) { t = '☁ …'; c = 'var(--muted)'; }
+  else { const m = Math.floor((Date.now() - nbSt.ultimo) / 60000); t = '☁ ' + (m < 1 ? 'al día' : 'hace ' + m + ' min') + (pend ? ' · ' + pend + ' por subir' : ''); if (m >= 5) c = 'var(--amber)'; }
+  el.textContent = t; el.style.color = c; el.style.borderColor = c;
+}
+setInterval(nbPintar, 20000); window.addEventListener('online', nbPintar); window.addEventListener('offline', nbPintar); setTimeout(nbPintar, 1500);
+
+function invBajos() { return (typeof inventario !== 'undefined' ? inventario : []).filter(x => x.tipo === 'material' && (x.qty || 0) <= (x.minstock || 1)); }
+function actualizarAlertaInv(avisar) {
+  const btn = document.querySelector('.tab-btn[onclick*="v-inv"]'); if (!btn) return;
+  const n = invBajos().length, old = document.getElementById('inv-badge'); if (old) old.remove();
+  if (n > 0) { const b = document.createElement('span'); b.id = 'inv-badge'; b.textContent = n; b.title = n + ' artículo(s) con stock bajo'; b.style.cssText = 'background:var(--red);color:#fff;border-radius:9px;padding:0 6px;font-size:.58rem;margin-left:5px;font-weight:800'; b.onclick = () => setTimeout(() => { const s = document.getElementById('inv-fbajo'); if (s) { s.value = 'bajo'; invRender(); } }, 60); btn.appendChild(b); if (avisar) toast('⚠ ' + n + ' artículo(s) con stock bajo en Inventario'); }
+}
+setInterval(() => actualizarAlertaInv(false), 30000); setTimeout(() => actualizarAlertaInv(true), 4000);
+
+function diasDesde(s) {
+  s = String(s || ''); let d = null;
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) d = new Date(s.slice(0, 10) + 'T12:00:00');
+  else if (/^\d{2}\/\d{2}\/\d{4}/.test(s)) { const p = s.split('/'); d = new Date(p[2] + '-' + p[1] + '-' + p[0] + 'T12:00:00'); }
+  if (!d || isNaN(d)) return 0; return Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000));
+}
+function cobranzaFilas() {
+  return listarClientes().map(n => {
+    const f = fichaDatos(n); if (f.saldo <= 0) return null; let dias = 0;
+    f.proys.filter(x => x.r.saldo > 0).forEach(x => { dias = Math.max(dias, diasDesde(x.p.fechaInicio)); });
+    f.creds.filter(c => c.saldo > 0).forEach(c => { dias = Math.max(dias, diasDesde(c.fecha || c.fechaInicio)); });
+    return { n, f, dias };
+  }).filter(Boolean).sort((a, b) => (b.dias - a.dias) || (b.f.saldo - a.f.saldo));
+}
+function abrirCobranza() { renderCobranza(); document.getElementById('modal-cobranza').classList.add('open'); }
+function cerrarCobranza() { document.getElementById('modal-cobranza').classList.remove('open'); }
+function renderCobranza() {
+  const filas = cobranzaFilas(), tot = filas.reduce((a, x) => a + x.f.saldo, 0);
+  document.getElementById('cob-cont').innerHTML = '<div style="font-size:.72rem;color:var(--text2);margin-bottom:8px">' + filas.length + ' cliente(s) con saldo · Total por cobrar: <b style="color:var(--amber)">' + L(tot) + '</b><br><span style="color:var(--dim);font-size:.62rem">Ordenados del más antiguo al más reciente. La antigüedad se cuenta desde la fecha de inicio del proyecto o crédito pendiente.</span></div>'
+    + (filas.length ? filas.map(x => { const c = x.dias > 30 ? 'var(--red)' : x.dias > 15 ? 'var(--amber)' : 'var(--text2)';
+      return '<div style="background:var(--s2);border:1px solid var(--bd2);border-radius:8px;padding:8px 10px;margin-bottom:5px;display:flex;justify-content:space-between;gap:8px;align-items:center"><div style="min-width:0"><div style="font-weight:800;font-size:.76rem;color:var(--text)">' + escH(x.n) + '</div><div style="font-size:.62rem;color:' + c + '">' + (x.dias ? 'hace ' + x.dias + ' día(s)' : 'reciente') + ' · <span style="font-family:var(--mono);color:var(--amber)">' + L(x.f.saldo) + '</span></div></div><div style="display:flex;gap:5px;flex-shrink:0"><button onclick="waCobro(' + _fEnc(x.n) + ')" style="background:#25d366;border:1px solid #25d366;color:#04140a;border-radius:6px;padding:5px 9px;font-size:.66rem;font-weight:800;cursor:pointer">📲 Cobrar</button><button onclick="cerrarCobranza();abrirFichaEnc(' + _fEnc(x.n) + ')" style="background:var(--s3);border:1px solid var(--bd2);color:var(--text2);border-radius:6px;padding:5px 9px;font-size:.66rem;cursor:pointer">👤</button></div></div>'; }).join('')
+      : '<div style="text-align:center;color:var(--green);font-size:.8rem;padding:20px">✓ Nadie tiene saldo pendiente.</div>');
+}
+function waCobro(enc) {
+  const n = decodeURIComponent(enc), f = fichaDatos(n), E = getEmpresa(); let tel = f.d.tel;
+  if (!tel) { tel = prompt('WhatsApp de ' + n + ' (ej. 9999-9999):') || ''; if (!tel.trim()) return; setTelefono(n, tel.trim()); registrarNombreCliente(n); }
+  let d = String(tel).replace(/\D/g, ''); if (d.length === 8) d = '504' + d;
+  window.open('https://wa.me/' + d + '?text=' + encodeURIComponent('Hola ' + n + ', le saluda ' + E.nombre + '. Le recuerdo su saldo pendiente de ' + L(f.saldo) + '. Quedo atento, gracias.'), '_blank');
+}
+
+function abrirResumenMensual() { const i = document.getElementById('rm-mes'); if (!i.value) i.value = hoyKey().slice(0, 7); document.getElementById('modal-resumen').classList.add('open'); }
+function cerrarResumenMensual() { document.getElementById('modal-resumen').classList.remove('open'); }
+function resumenMes(mes) {
+  const S = (a, f) => a.reduce((x, y) => x + (parseFloat(f(y)) || 0), 0), reg = registros.filter(r => fechaKeyDe(r).slice(0, 7) === mes);
+  const inn = reg.filter(r => r.tipo === 'IN'), out = reg.filter(r => r.tipo === 'OUT');
+  const ingresos = S(inn, r => r.bruto || r.neto), costo = S(inn, r => r.costo), gastos = S(out, r => r.bruto || r.neto);
+  const porCat = arr => { const m = {}; arr.forEach(r => { const k = r.categoria || 'Sin categoría'; m[k] = (m[k] || 0) + (parseFloat(r.bruto || r.neto) || 0); }); return Object.keys(m).map(k => [k, m[k]]).sort((a, b) => b[1] - a[1]); };
+  const pls = getPlanillas().filter(p => p.estado === 'pagada' && String(p.fechaPago || '').slice(0, 7) === mes).map(p => totalesPlanilla(p.lineas));
+  const facs = []; reg.forEach(r => { const no = getFacturaNo(r.id); if (no) facs.push([no, (r.cliente || r.desc || ''), parseFloat(r.bruto || r.neto) || 0]); });
+  return { n: reg.length, ingresos, costo, utilidad: ingresos - costo, gastos, resultado: ingresos - costo - gastos, ing: porCat(inn), gas: porCat(out), nomina: { perc: S(pls, t => t.perc), ded: S(pls, t => t.ded), neto: S(pls, t => t.neto), n: pls.length }, facs };
+}
+function generarResumenMensual() {
+  const mes = document.getElementById('rm-mes').value; if (!/^\d{4}-\d{2}$/.test(mes)) { toast('Elija el mes', 'err'); return; }
+  const R = resumenMes(mes), E = getEmpresa(), nom = MESES_PL[parseInt(mes.slice(5)) - 1] + ' ' + mes.slice(0, 4); cerrarResumenMensual();
+  if (!R.n) { toast('No hay movimientos en ' + nom, 'warn'); return; }
+  abrirDoc({ titulo: 'Resumen mensual', nombre: nom, _sinCliente: true, archivo: 'Resumen_' + mes + '.pdf',
+    resumen: '<strong>' + escH(nom) + '</strong><br>Ingresos: ' + L(R.ingresos) + ' · Gastos: ' + L(R.gastos) + '<br>Resultado estimado: <strong>' + L(R.resultado) + '</strong>',
+    texto: 'Resumen de ' + E.nombre + ' — ' + nom + '\nIngresos: ' + L(R.ingresos) + '\nGastos: ' + L(R.gastos) + '\nResultado estimado: ' + L(R.resultado),
+    render: doc => {
+      let y = pdfEncabezado(doc, 'RESUMEN MENSUAL — ' + nom.toUpperCase(), numDoc('RES', mes.replace(/\D/g, '')), fechaHN(new Date()));
+      y = pdfTabla(doc, y, [{ t: 'RESULTADO DEL MES', w: 140 }, { t: 'Monto', w: 40, a: 'right' }], [['Ingresos (' + R.ing.length + ' categorías)', L(R.ingresos)], ['Costo de lo vendido', L(R.costo)], ['Utilidad bruta', L(R.utilidad)], ['Gastos y egresos registrados', L(R.gastos)]]);
+      y = pdfTotales(doc, y - 1, [{ t: 'RESULTADO ESTIMADO:', v: L(R.resultado), destacar: true }]) + 3;
+      if (R.ing.length) y = pdfTabla(doc, y, [{ t: 'INGRESOS POR CATEGORÍA', w: 140 }, { t: 'Monto', w: 40, a: 'right' }], R.ing.map(x => [x[0], L(x[1])]));
+      if (R.gas.length) y = pdfTabla(doc, y + 2, [{ t: 'GASTOS POR CATEGORÍA', w: 140 }, { t: 'Monto', w: 40, a: 'right' }], R.gas.map(x => [x[0], L(x[1])]));
+      if (R.nomina.n) y = pdfTabla(doc, y + 2, [{ t: 'PLANILLAS PAGADAS (' + R.nomina.n + ')', w: 140 }, { t: 'Monto', w: 40, a: 'right' }], [['Percepciones', L(R.nomina.perc)], ['Deducciones', L(R.nomina.ded)], ['Neto pagado', L(R.nomina.neto)]]);
+      if (R.facs.length) y = pdfTabla(doc, y + 2, [{ t: 'FACTURAS EMITIDAS (' + R.facs.length + ')', w: 140 }, { t: 'Monto', w: 40, a: 'right' }], R.facs.slice(0, 40).map(x => [x[0] + ' · ' + String(x[1]).slice(0, 40), L(x[2])]));
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
+      doc.text(doc.splitTextToSize('Montos tal como se registraron en el sistema (cuentas en dólares incluidas sin convertir). Documento informativo: confirme los totales con su contador.', 180), 15, Math.min(y + 6, 285));
+    } });
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
 </body>
 </html>
