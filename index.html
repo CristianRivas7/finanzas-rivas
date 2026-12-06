@@ -2651,6 +2651,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
     <div class="modal-btns">
       <button class="mbtn-cancel" onclick="closeCierreModal()">Cerrar</button>
+      <button class="mbtn-cancel" onclick="informeCierreActual('mensual')">📄 Informe detallado</button>
       <button class="mbtn-ok" style="background:var(--amber);color:#080c10" onclick="guardarCierre()">💾 Guardar Cierre</button>
     </div>
   </div>
@@ -2703,6 +2704,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
     <div class="modal-btns">
       <button class="mbtn-cancel" onclick="closeCierreDiarioModal()">Cerrar</button>
+      <button class="mbtn-cancel" onclick="informeCierreActual('diario')">📄 Informe detallado</button>
       <button class="mbtn-ok" style="background:var(--green);color:#080c10" onclick="guardarCierreDiario()">💾 Guardar Cierre</button>
     </div>
   </div>
@@ -2765,6 +2767,7 @@ select.pi optgroup { color: var(--muted); font-size: .7rem; }
     </div>
     <div class="modal-btns">
       <button class="mbtn-cancel" onclick="closeCierreSemanalModal()">Cerrar</button>
+      <button class="mbtn-cancel" onclick="informeCierreActual('semanal')">📄 Informe detallado</button>
       <button class="mbtn-ok" style="background:var(--blue);color:#080c10" onclick="guardarCierreSemanal()">💾 Guardar Cierre</button>
     </div>
   </div>
@@ -4572,6 +4575,7 @@ function guardarCierreDiario() {
     neto: 0, bruto: 0, comision: 0, diezmo: c.diezmos, ofrenda: c.ofrendas,
     costo: c.costos, ganancia: c.ganancia,
     categoria: 'Cierre Diario', cliente: '', pagado: 'Sí',
+    periodoDesde: c.fk, periodoHasta: c.fk,
     observaciones: `Movimientos: ${c.totalMovs}`,
     tipo: 'IN', bancoId:'', bancoNombre:'', esCierre: true
   };
@@ -4691,6 +4695,7 @@ function guardarCierreSemanal() {
     neto: 0, bruto: 0, comision: 0, diezmo: c.diezmos, ofrenda: c.ofrendas,
     costo: c.costos, ganancia: c.ganancia,
     categoria: 'Cierre Semanal', cliente: '', pagado: 'Sí',
+    periodoDesde: c.desde, periodoHasta: c.hasta,
     observaciones: `Semana: ${c.label} | Margen: ${c.margen}% | Movimientos: ${c.totalMovs}`,
     tipo: 'IN', bancoId:'', bancoNombre:'', esCierre: true
   };
@@ -4862,6 +4867,7 @@ function guardarCierre() {
     neto: 0, bruto: 0, comision: 0, diezmo: c.diezmos, ofrenda: c.ofrendas,
     costo: c.costos, ganancia: c.ganancia,
     categoria: 'Cierre Mensual', cliente: '', pagado: 'Sí',
+    periodoDesde: c.anio + '-' + String(c.mesIdx + 1).padStart(2, '0') + '-01', periodoHasta: c.anio + '-' + String(c.mesIdx + 1).padStart(2, '0') + '-' + String(new Date(c.anio, c.mesIdx + 1, 0).getDate()).padStart(2, '0'),
     observaciones: `Margen: ${c.margen}% | Movimientos: ${c.totalMovs}`,
     tipo: 'IN', bancoId: '', bancoNombre: 'CIERRE',
     esCierre: true
@@ -6786,6 +6792,7 @@ function docAbono(creditoId, n) {            // n = número cronológico del abo
 
 function docRegistro(id, tipoPedido, keep, rObj) {
   const r   = rObj || registros.find(x => x.id == id); if (!r) return;
+  if (r.esCierre) { informeCierreDeRegistro(r); return; }
   const E   = getEmpresa();
   const esIn = r.tipo === 'IN';
   const monto = esIn ? (r.bruto || r.neto || 0) : (r.neto || 0);
@@ -9669,6 +9676,96 @@ function confirmarCierreProy() {
   cerrarCierreProy(); try { renderProyectos(); } catch (e) {}
   if (eg && exceso > 0) { nbCaja('OUT', '', 'Aportación propia — ' + p.nombre, exceso.toFixed(2)); try { poblarSelectorProyectos(); } catch (e) {} const s = document.getElementById('reg-proyecto-id'); if (s) s.value = p.id; }
   else toast('🏁 Proyecto cerrado' + (aj ? ' · saldo ajustado' : ''));
+}
+
+/* ═══════════════════════════════════════════════════════
+   INFORME DETALLADO DE CIERRE (diario / semanal / mensual)
+   Cada movimiento en su renglón, totales y resúmenes
+   ═══════════════════════════════════════════════════════ */
+const _MESES_C = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+function _horaMin(s) { const m = String(s || '').match(/(\d{1,2}):(\d{2})\s*([ap])?/i); if (!m) return 0; let h = parseInt(m[1]) % 12; if (m[3] && m[3].toLowerCase() === 'p') h += 12; return h * 60 + parseInt(m[2]); }
+function _mesNum(t) { t = String(t || '').toLowerCase().replace(/[.\s]/g, '').replace('septiembre', 'sep').replace('setiembre', 'sep'); const abr = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']; return abr.findIndex(a => t.slice(0, 3) === a) + 1; }
+function parsearPeriodoCierre(r) {
+  if (r.periodoDesde && r.periodoHasta) return { desde: r.periodoDesde, hasta: r.periodoHasta };
+  const cat = r.categoria || '';
+  if (cat === 'Cierre Diario') { const k = normalizarFechaKey(r.fechaKey || ''); return k ? { desde: k, hasta: k } : null; }
+  if (cat === 'Cierre Mensual') {
+    const m = String(r.desc || '').match(/\[CIERRE\]\s*([A-Za-zÁÉÍÓÚáéíóúñ]+)\s+(\d{4})/); if (!m) return null;
+    const i = _MESES_C.indexOf(m[1].toLowerCase()); if (i < 0) return null; const a = parseInt(m[2]), pad = n => String(n).padStart(2, '0');
+    return { desde: a + '-' + pad(i + 1) + '-01', hasta: a + '-' + pad(i + 1) + '-' + pad(new Date(a, i + 1, 0).getDate()) };
+  }
+  if (cat === 'Cierre Semanal') {
+    const s = (String(r.observaciones || '').match(/Semana:\s*([^|]+)/) || String(r.desc || '').match(/\[CIERRE SEMANA\]\s*(.+?)\s·/) || [])[1]; if (!s) return null;
+    const partes = s.split(/\s[–-]\s/); if (partes.length < 2) return null;
+    const b = partes[1].match(/(\d{1,2})\s*(?:de\s*)?([A-Za-zÁÉÍÓÚáéíóúñ.]+)\s*(?:de\s*)?(\d{4})/), a = partes[0].match(/(\d{1,2})[\s-]*(?:de\s*)?([A-Za-zÁÉÍÓÚáéíóúñ.]+)/);
+    if (!a || !b) return null; const m2 = _mesNum(b[2]), m1 = _mesNum(a[2]); if (!m2 || !m1) return null;
+    const y2 = parseInt(b[3]), y1 = m1 > m2 ? y2 - 1 : y2, pad = n => String(n).padStart(2, '0');
+    return { desde: y1 + '-' + pad(m1) + '-' + pad(parseInt(a[1])), hasta: y2 + '-' + pad(m2) + '-' + pad(parseInt(b[1])) };
+  }
+  return null;
+}
+function pdfSeccion(doc, y, txt) { if (y > 245) { doc.addPage(); y = 20; } doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(30, 60, 90); doc.text(txt, 15, y); return y + 3; }
+function pdfTablaDet(doc, y, cols, filas) {
+  const x0 = 15, lh = 3.7;
+  const cab = () => { doc.setFillColor(30, 45, 61); doc.rect(x0, y, 180, 7, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); let x = x0; cols.forEach(c => { doc.text(c.t, c.a === 'right' ? x + c.w - 2 : x + 2, y + 4.8, { align: c.a === 'right' ? 'right' : 'left' }); x += c.w; }); y += 7; };
+  cab();
+  filas.forEach((f, i) => {
+    const cel = (f.c || f), tot = !!f.total;
+    doc.setFont('helvetica', tot ? 'bold' : 'normal'); doc.setFontSize(8);
+    const lin = cel.map((t, j) => cols[j].a === 'right' ? [String(t)] : doc.splitTextToSize(String(t), cols[j].w - 3));
+    const hh = Math.max.apply(null, lin.map(a => a.length)) * lh + 3;
+    if (y + hh > 272) { doc.addPage(); y = 20; cab(); doc.setFont('helvetica', tot ? 'bold' : 'normal'); doc.setFontSize(8); }
+    if (tot) { doc.setFillColor(225, 247, 239); doc.rect(x0, y, 180, hh, 'F'); } else if (i % 2 === 0) { doc.setFillColor(240, 244, 247); doc.rect(x0, y, 180, hh, 'F'); }
+    doc.setTextColor(30, 30, 30); let x = x0;
+    lin.forEach((a, j) => { const c = cols[j]; doc.text(a, c.a === 'right' ? x + c.w - 2 : x + 2, y + 4, { align: c.a === 'right' ? 'right' : 'left' }); x += c.w; });
+    y += hh;
+  });
+  return y + 5;
+}
+function informeCierre(o) {
+  const E = getEmpresa(), S = (a, f) => a.reduce((x, y) => x + (parseFloat(f(y)) || 0), 0), kf = r => normalizarFechaKey(r.fechaKey || r.fecha || '');
+  const regs = registros.filter(r => { if (r.esCierre) return false; const k = kf(r); return k && k >= o.desde && k <= o.hasta; })
+    .sort((a, b) => (kf(a) + String(_horaMin(a.hora)).padStart(5, '0')).localeCompare(kf(b) + String(_horaMin(b.hora)).padStart(5, '0')));
+  const ing = S(regs.filter(r => r.tipo === 'IN'), r => r.neto), egr = S(regs.filter(r => r.tipo === 'OUT'), r => r.neto), cos = S(regs, r => r.costo);
+  const gan = ing - cos - egr, neto = ing - egr, mar = ing > 0 ? (gan / ing * 100).toFixed(1) : '0.0', dz = S(regs, r => r.diezmo), of = S(regs, r => r.ofrenda);
+  if (!regs.length) { toast('No hay movimientos en ese período', 'warn'); return; }
+  const dd = k => k.slice(8) + '/' + k.slice(5, 7), grupo = (f) => { const m = {}; regs.forEach(r => { const k = f(r) || 'Sin dato'; if (!m[k]) m[k] = { i: 0, e: 0, c: 0 }; if (r.tipo === 'IN') { m[k].i += parseFloat(r.neto) || 0; m[k].c += parseFloat(r.costo) || 0; } else m[k].e += parseFloat(r.neto) || 0; }); return Object.keys(m).sort().map(k => [k, m[k]]); };
+  const titulo = 'INFORME DE CIERRE ' + o.tipo.toUpperCase();
+  abrirDoc({ titulo: 'Cierre ' + o.tipo, nombre: o.etiqueta, _sinCliente: true, archivo: 'Cierre_' + o.tipo + '_' + o.desde + (o.hasta !== o.desde ? '_a_' + o.hasta : '') + '.pdf',
+    resumen: '<strong>' + escH(o.etiqueta) + '</strong><br>Ingresos: ' + L(ing) + ' · Egresos: ' + L(egr) + '<br>Ganancia: <strong>' + L(gan) + '</strong> · ' + regs.length + ' movimientos',
+    texto: 'Cierre ' + o.tipo.toLowerCase() + ' de ' + E.nombre + ' — ' + o.etiqueta + '\nIngresos: ' + L(ing) + '\nEgresos: ' + L(egr) + '\nGanancia: ' + L(gan),
+    render: doc => {
+      let y = pdfEncabezado(doc, titulo, numDoc('CIE', o.hasta.replace(/\D/g, '')), fechaHN(new Date()));
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(60, 70, 80); doc.text('Período: ' + o.etiqueta + '   ·   ' + regs.length + ' movimientos', 15, y); y += 6;
+      y = pdfSeccion(doc, y, 'DETALLE DE MOVIMIENTOS');
+      const cols = [{ t: 'Fecha', w: 15 }, { t: 'Detalle', w: 62 }, { t: 'Cliente / Proveedor', w: 31 }, { t: 'Cuenta', w: 22 }, { t: 'Ingreso', w: 25, a: 'right' }, { t: 'Egreso', w: 25, a: 'right' }];
+      const filas = regs.map(r => [dd(kf(r)), (r.desc || '(sin descripción)') + (r.categoria ? ' · ' + r.categoria : '') + (r.tipo === 'IN' && parseFloat(r.costo) > 0 ? ' · costo L ' + fmt(r.costo) : ''), r.cliente || r.proveedor || '', r.bancoNombre || '', r.tipo === 'IN' ? fmt(r.neto || 0) : '', r.tipo === 'OUT' ? fmt(r.neto || 0) : '']);
+      filas.push({ total: true, c: ['', 'TOTALES', '', '', fmt(ing), fmt(egr)] });
+      y = pdfTablaDet(doc, y, cols, filas);
+      y = pdfTotales(doc, y, [{ t: 'Ingresos', v: L(ing) }, { t: '(-) Costo de lo vendido', v: L(cos) }, { t: '(-) Egresos', v: L(egr) }, { t: 'GANANCIA DEL PERÍODO', v: L(gan), destacar: true }, { t: 'Neto en caja (ingresos - egresos)', v: L(neto) }, { t: 'Margen', v: mar + '%' }, { t: 'Diezmo / Ofrenda', v: L(dz) + ' / ' + L(of) }]) + 4;
+      const c3 = [{ t: '', w: 70 }, { t: 'Ingresos', w: 36, a: 'right' }, { t: 'Egresos', w: 36, a: 'right' }, { t: 'Ganancia', w: 38, a: 'right' }];
+      const fila3 = g => [g[0], fmt(g[1].i), fmt(g[1].e), fmt(g[1].i - g[1].c - g[1].e)];
+      if (o.hasta !== o.desde) { y = pdfSeccion(doc, y, 'RESUMEN POR DÍA'); const t = c3.slice(); t[0] = { t: 'Día', w: 70 }; y = pdfTablaDet(doc, y, t, grupo(r => kf(r)).map(g => { const f = fila3(g); f[0] = dd(g[0]); return f; })); }
+      y = pdfSeccion(doc, y, 'RESUMEN POR CATEGORÍA'); y = pdfTablaDet(doc, y, [{ t: 'Categoría', w: 70 }, c3[1], c3[2], c3[3]], grupo(r => r.categoria).map(fila3));
+      y = pdfSeccion(doc, y, 'RESUMEN POR CUENTA'); y = pdfTablaDet(doc, y, [{ t: 'Cuenta', w: 70 }, c3[1], c3[2], c3[3]], grupo(r => r.bancoNombre).map(fila3));
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110, 110, 110);
+      if (y > 270) { doc.addPage(); y = 20; } doc.text('Montos netos tal como se registraron en el sistema. Ganancia = ingresos - costo de lo vendido - egresos.', 15, y);
+    } });
+}
+function informeCierreActual(tipo) {
+  const pad = n => String(n).padStart(2, '0');
+  if (tipo === 'diario' && cierreDiarioActual) informeCierre({ tipo: 'Diario', desde: cierreDiarioActual.fk, hasta: cierreDiarioActual.fk, etiqueta: cierreDiarioActual.fechaLabel });
+  else if (tipo === 'semanal' && cierreSemanalActual) informeCierre({ tipo: 'Semanal', desde: cierreSemanalActual.desde, hasta: cierreSemanalActual.hasta, etiqueta: cierreSemanalActual.label });
+  else if (tipo === 'mensual' && cierreActual) { const c = cierreActual; informeCierre({ tipo: 'Mensual', desde: c.anio + '-' + pad(c.mesIdx + 1) + '-01', hasta: c.anio + '-' + pad(c.mesIdx + 1) + '-' + pad(new Date(c.anio, c.mesIdx + 1, 0).getDate()), etiqueta: c.mesNombre }); }
+  else toast('Primero abra el cierre', 'warn');
+}
+function informeCierreDeRegistro(r) {
+  let per = parsearPeriodoCierre(r), estimado = false;
+  if (!per) { const fin = normalizarFechaKey(r.fechaKey || '') || hoyKey(), d = new Date(fin + 'T12:00:00'); d.setDate(d.getDate() - 6); per = { desde: d.toLocaleDateString('en-CA'), hasta: fin }; estimado = true; }
+  const tipo = (r.categoria || '').replace('Cierre ', '').replace('Semanal', 'Semanal').replace('Diario', 'Diario').replace('Mensual', 'Mensual') || 'Período';
+  const f = k => k.slice(8) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4);
+  if (estimado) toast('No se pudo leer el período exacto: se usan los 7 días hasta ' + f(per.hasta), 'warn');
+  informeCierre({ tipo, desde: per.desde, hasta: per.hasta, etiqueta: per.desde === per.hasta ? f(per.desde) : f(per.desde) + ' al ' + f(per.hasta) });
 }
 </script>
 </body>
